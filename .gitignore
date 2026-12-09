@@ -1,0 +1,8 @@
+# Slurm output files, in case they exist
+slurm-*.out
+
+# Not including the chat history
+chats.json
+
+# And, of course, not the .env either.
+.env

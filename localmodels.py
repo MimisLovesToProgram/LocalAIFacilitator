@@ -29,7 +29,7 @@ def chat(model:str, chatid:int = -1):
 
     # Throw an error message & quit if the chat requested doesn't exist
     if not chatid in chats:
-      print(f"ERROR: The chat requested ({chatid}) does not exist! Run 'localmodels --chats' to see the list of available chats.")
+      print(f"ERROR: The chat requested ({chatid}) does not exist! Run 'localmodels list --chats' to see the list of available chats.")
       exit(1)
 
     # Start the ollama server, if it's not already up, and IGNORE outputs & errors (it would show an error if the server is already running)
@@ -73,4 +73,3 @@ def chat(model:str, chatid:int = -1):
 
 
 
-if args.

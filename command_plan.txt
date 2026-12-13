@@ -1,0 +1,22 @@
+(thoughts for the parameters received by the command; They will be copied into a nice-looking README later)
+
+localmodels:
+  chat
+    --prompt [text] (the prompt for the model, submitted as a slurm job with a batch. Result seen through the output file [modelname]_response.out. If ommited, the chat runs interactively on terminal)
+    --model [modelname] (the model to chat with. Defaults to the first local model found if ommited, otherwise complains)
+    --temperature [float] (how predictable or not the model is. If ommited defaults to 0.3 for relatively predictable responses)
+    --max-tokens [int] (the maximum size of the model's context. If ommited defaults to whatever Ollama sets, or what will be discussed with others involved in the project)
+
+  stop (with one mutually exclusive group. Requires exactly one of the arguments below)
+    [modelname] (Stop the Slurm process running this model)
+    --all (Stop all running models on Slurm)
+
+  list
+    chats (list available chats (with their chat ID and first query). Not dependent on the model. If ommited, list the available models)
+      --detailed (list available chats, with their ID, and entire conversation. Of course, it can be ommited)
+
+  download [modelname] (Required to download a model locally via Ollama. Show a message if it's already downloaded)
+
+  delete [modelname] (Required to delete a model from Ollama. Show a message if it doesn't exist already)
+
+  consumption [modelname] (Required to print a detailed message of all information you can get on the model's consumption since the start of it's Slurm process)

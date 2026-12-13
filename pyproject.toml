@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "localmodels"
+version = "1.0.0"
+description = "A command-line interface for managing & using LLMs locally (via Ollama) or through the OpenAI API"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+localmodels = "localmodels.command:main"

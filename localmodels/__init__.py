@@ -1,0 +1,1 @@
+# Call command.py's main

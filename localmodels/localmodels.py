@@ -1,5 +1,7 @@
 #!/usr/bin/python3
 
+# TODO: Split this logic in the other files.
+
 # TODO: Consider adding options for everything. E.g: the time in keep_alive, changing the context of the models, changing the json file for chat history
 import argparse
 import subprocess

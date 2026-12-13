@@ -1,0 +1,1 @@
+# TODO: make a main function, add the parser and the arguments you'll accept and call it in an if __name__ == "__main__" (in case it's ran directly)

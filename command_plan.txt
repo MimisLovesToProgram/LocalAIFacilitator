@@ -8,7 +8,7 @@ localmodels:
     --max-tokens [int] (the maximum size of the model's context. If ommited defaults to whatever Ollama sets, or what will be discussed with others involved in the project)
 
   stop (with one mutually exclusive group. Requires exactly one of the arguments below)
-    [modelname] (Stop the Slurm process running this model)
+    --model [modelname] (Stop the Slurm process running this model)
     --all (Stop all running models on Slurm)
 
   list
@@ -19,4 +19,6 @@ localmodels:
 
   delete [modelname] (Required to delete a model from Ollama. Show a message if it doesn't exist already)
 
-  consumption [modelname] (Required to print a detailed message of all information you can get on the model's consumption since the start of it's Slurm process)
+  consumption
+    --model [modelname] (Print a detailed message of all information you can get on the model's consumption since the start of it's Slurm process)
+    --chat [chatid] (Given a chat's id, look that id up on the chats.json file, get all the messages exchanged, and read the extra dict contained in every message including the consumption details. Show the query and the response, then the consumption metrics. If a baseline has been set, also show them compared to the baseline below (separately). Limit the query and the response you print to 125 chars)

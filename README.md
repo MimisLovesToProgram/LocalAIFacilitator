@@ -1,2 +1,193 @@
 # LocalAIFacilitator
-A creating a command that uses Slurm, Ollama and the OpenAI API to run AI models locally, without manually handling jobs
+
+**A unified CLI for managing local AI models using Slurm, Ollama, and the OpenAI API.**
+
+Run, manage, monitor, and interact with AI models on your local infrastructure without manually submitting or managing Slurm jobs.
+
+
+## Overview
+
+LocalAIFacilitator is a command-line tool designed to simplify the execution and management of local AI models.
+
+It integrates **Slurm** for job scheduling, and **Ollama** & **OpenAI API** for local model management and AI interactions.
+
+## Features
+
+- **Chat with local models:** Run interactive or batch-based AI conversations.
+- **Automated job management:** Submit and manage Slurm jobs without manually writing batch scripts.
+- **Model management:** Download, list, and delete locally available Ollama models.
+- **Conversation history:** Browse previous conversations and inspect their contents.
+- **Resource monitoring:** Retrieve model and conversation-level consumption metrics. Comparing these metrics against a previously established baseline is also supported.
+
+
+# Command Reference
+
+The main entry point is `localmodels`.
+
+## 1. Chat
+
+Start a conversation with a locally available AI model.
+
+```bash
+localmodels chat [OPTIONS]
+```
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `--prompt` | String | Interactive mode | Prompt to submit as a Slurm batch job. |
+| `--model` | String | First available local model | Model to use for the conversation. |
+| `--temperature` | Float | `0.3` | Controls response variability and creativity. |
+| `--max-tokens` | Integer | Ollama default | Maximum generation/context token limit, subject to model and Ollama configuration. |
+
+**Execution modes**
+
+- **Batch mode:** When `--prompt` is provided, the prompt is submitted as a Slurm job. The response is written to `[modelname]_response.out`.
+- **Interactive mode:** When `--prompt` is omitted, the conversation runs directly in the terminal.
+
+**Examples**
+
+```bash
+# Interactive chat
+localmodels chat --model llama3
+
+# Submit a prompt as a Slurm batch job
+localmodels chat --model llama3 --prompt "Explain neural networks"
+
+# Customize generation parameters
+localmodels chat \
+    --model llama3 \
+    --prompt "Explain how LLMs work" \
+    --temperature 0.5 \
+    --max-tokens 2048
+```
+
+## 2. Stop
+
+Stop running Slurm jobs associated with models.
+
+```bash
+localmodels stop (--model MODEL | --all)
+```
+
+Exactly one of the following options must be provided:
+
+| Option | Description |
+|---|---|
+| `--model MODEL` | Stop the Slurm process associated with the specified model. |
+| `--all` | Stop all running model processes managed by LocalAIFacilitator. |
+
+**Examples**
+
+```bash
+# Stop a specific model
+localmodels stop --model llama3
+
+# Stop all running models
+localmodels stop --all
+```
+
+## 3. List
+
+Display available models or previous conversations.
+
+```bash
+localmodels list [chats] [--detailed]
+```
+
+**Default behavior:** Lists locally available Ollama models.
+
+**List conversations:** Use `chats` to display available conversations, including their chat IDs and initial queries.
+
+**Detailed view:** Add `--detailed` to display the complete conversation history.
+
+**Examples**
+
+```bash
+# List available models
+localmodels list
+
+# List previous conversations
+localmodels list chats
+
+# Display complete conversation histories
+localmodels list chats --detailed
+```
+
+Conversation history is stored in `chats.json`.
+
+## 4. Download
+
+Download a model through Ollama.
+
+```bash
+localmodels download MODEL
+```
+
+- Downloads the requested model if it is not already available locally.
+- Notifies the user if the model is already installed.
+
+**Example**
+
+```bash
+localmodels download llama3
+```
+
+## 5. Delete
+
+Remove a locally installed Ollama model.
+
+```bash
+localmodels delete MODEL
+```
+
+- Deletes the specified model if it exists locally.
+- Notifies the user if the model cannot be found.
+
+**Example**
+
+```bash
+localmodels delete llama3
+```
+
+## 6. Consumption
+
+Retrieve resource consumption and performance metrics from model executions and conversations.
+
+```bash
+localmodels consumption [OPTIONS]
+```
+
+Two mutually exclusive modes are available:
+
+### Model-level consumption
+
+```bash
+localmodels consumption --model MODEL
+```
+
+Displays detailed consumption information collected since the model's Slurm process started.
+
+### Chat-level consumption
+
+```bash
+localmodels consumption --chat CHAT_ID
+```
+
+Retrieves a specific conversation from `chats.json` and displays:
+
+- The original user query.
+- The model's response.
+- Consumption metrics recorded in the message's additional metadata.
+- Baseline comparisons, if a baseline has been configured.
+
+For readability, both queries and responses are truncated to 125 characters.
+
+**Examples**
+
+```bash
+# Inspect model consumption
+localmodels consumption --model llama3
+
+# Inspect a specific conversation
+localmodels consumption --chat 1
+```

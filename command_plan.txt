@@ -1,24 +1,30 @@
 (thoughts for the parameters received by the command; They will be copied into a nice-looking README later)
 
-localmodels:
-  chat
-    --prompt [text] (the prompt for the model, submitted as a slurm job with a batch. Result seen through the output file [modelname]_response.out. If ommited, the chat runs interactively on terminal)
-    --model [modelname] (the model to chat with. Defaults to the first local model found if ommited, otherwise complains)
-    --temperature [float] (how predictable or not the model is. If ommited defaults to 0.3 for relatively predictable responses)
-    --max-tokens [int] (the maximum size of the model's context. If ommited defaults to whatever Ollama sets, or what will be discussed with others involved in the project)
+[moved the localmodels command description to the README, now describing some next thoughts for the consumption command]
 
-  stop (with one mutually exclusive group. Requires exactly one of the arguments below)
-    --model [modelname] (Stop the Slurm process running this model)
-    --all (Stop all running models on Slurm)
+For the consumption also include:
+- GPU energy (J)
+- CPU energy (J)
+- DRAM energy (J), if available
+- Prompt tokens
+- Generated tokens
+- Inference duration
+- Energy per 1,000 generated tokens
 
-  list
-    chats (list available chats (with their chat ID and first query). Not dependent on the model. If ommited, list the available models)
-      --detailed (list available chats, with their ID, and entire conversation. Of course, it can be ommited)
+Also, for the energy consumption: Maybe also add a parameter --set-baseline, and when it's set, measure the cpu, gpu and dram consumption for 5s.
+Save those in a file like chats.json (make them hidden), and when the file e.g. "cons_baseline.json" isn't an empty dict, use the values you see there
+to also display the approximated isolated consumption (for the AI's effect only), by adding above everything else, rows for approximated gpu, cpu and dram from AI only
+(approximate by something like (current_measurement / current_ai_runtime) - (baseline / 5) ) * time_ai_ran
 
-  download [modelname] (Required to download a model locally via Ollama. Show a message if it's already downloaded)
+Bonus idea: stick an extra dictionary inside every response of the assistant. This will include those basic keys to measure energy consumption afterwards:
+- GPU energy (J)
+- CPU energy (J)
+- DRAM energy (J), if available
+- Prompt tokens
+- Generated tokens
+- Inference duration
+- Energy per 1,000 generated tokens
 
-  delete [modelname] (Required to delete a model from Ollama. Show a message if it doesn't exist already)
-
-  consumption
-    --model [modelname] (Print a detailed message of all information you can get on the model's consumption since the start of it's Slurm process)
-    --chat [chatid] (Given a chat's id, look that id up on the chats.json file, get all the messages exchanged, and read the extra dict contained in every message including the consumption details. Show the query and the response, then the consumption metrics. If a baseline has been set, also show them compared to the baseline below (separately). Limit the query and the response you print to 125 chars)
+To get all this data, actually consider making an ollama_handler.py file which will include functions to
+a) call the http api, and
+b) get the response & parse it (of course you'll only collect the last 4, related to ollama. The rest will be processed on the consumption function)

@@ -13,8 +13,8 @@ It integrates **Slurm** for job scheduling, and **Ollama** & **OpenAI API** for 
 
 ## Features
 
-- **Chat with local models:** Run interactive or batch-based AI conversations.
-- **Automated job management:** Submit and manage Slurm jobs without manually writing batch scripts.
+- **Chat with local models:** Run interactive or background-inference AI conversations.
+- **Automated job management:** Submit and manage Slurm jobs without manually writing batch scripts or srun commands.
 - **Model management:** Download, list, and delete locally available Ollama models.
 - **Conversation history:** Browse previous conversations and inspect their contents.
 - **Resource monitoring:** Retrieve model and conversation-level consumption metrics. Comparing these metrics against a previously established baseline is also supported.
@@ -34,14 +34,14 @@ localmodels chat [OPTIONS]
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `--prompt` | String | Interactive mode | Prompt to submit as a Slurm batch job. |
+| `--prompt` | String | Interactive mode | Prompt to submit as a Slurm job to run in the background and get store the output in a .out file |
 | `--model` | String | First available local model | Model to use for the conversation. |
 | `--temperature` | Float | `0.3` | Controls response variability and creativity. |
 | `--max-tokens` | Integer | Ollama default | Maximum generation/context token limit, subject to model and Ollama configuration. |
 
 **Execution modes**
 
-- **Batch mode:** When `--prompt` is provided, the prompt is submitted as a Slurm job. The response is written to `[modelname]_response.out`.
+- **Background mode:** When `--prompt` is provided, the prompt is submitted as a Slurm job. The response is written to `[modelname]_response.out`.
 - **Interactive mode:** When `--prompt` is omitted, the conversation runs directly in the terminal.
 
 **Examples**
@@ -50,7 +50,7 @@ localmodels chat [OPTIONS]
 # Interactive chat
 localmodels chat --model llama3
 
-# Submit a prompt as a Slurm batch job
+# Submit a prompt as a Slurm job to run on the background
 localmodels chat --model llama3 --prompt "Explain neural networks"
 
 # Customize generation parameters

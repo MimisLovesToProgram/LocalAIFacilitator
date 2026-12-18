@@ -1,6 +1,33 @@
+# To parse the arguments given to the command
 import argparse
 
-# TODO: Also add descriptions & help kwargs to the arguments seen here
+# Our sub-command functions
+from localmodels.commands.list import getDownloadedModels
+
+def getDefaultModel():
+    """
+    Check locally downloaded Ollama models, and get the first one.
+    That model will be queried in case no model is provided by the user in the chat option.
+    If no models are found, throw an error that no models are downloaded.
+    """
+
+    # To get available models to set the default
+    import subprocess
+
+    try:
+        # List the models Ollama sees -> Get the 2 first lines (the headers & the first model found) -> Get the last line (first model found) -> Get the name (1st string separated by spaces)
+        ollamaListResult = subprocess.run("ollama list | tail +2 | awk '{print $1}'", shell=True, capture_output=True, text=True)
+        defaultModel = ollamaListResult.stdout.rstrip()
+
+        # If there are no models, the result will be empty. In that case, go to the Except block
+        if defaultModel == "":
+            raise Exception()
+
+        return defaultModel
+
+    except:
+        # Return an empty string, meaning there was no ollama model found.
+        return ""
 
 # The parsers for arguments, and sub-arguments (commands & their arguments)
 argParser = argparse.ArgumentParser()
@@ -22,7 +49,7 @@ chatParser.add_argument(
     "-m",
     "--model",
     type=str,
-    required=False,
+    default=getDefaultModel(),
     help="The name of the model to run the query from the user. Defaults to the first available local model found."
 )
 chatParser.add_argument(
@@ -108,8 +135,73 @@ args = argParser.parse_args()
 
 
 def main():
-    pass
+    if args.command == "chat":
 
+        if args.model != "":
+
+            # If the model is found in ollama, run it here locally. Otherwise, see if it can be found with the OpenAI API.
+            if args.model in getDownloadedModels():
+                # The list of parameters / arguments to pass to the command that will create the Slurm job.
+                paramsToUse = ["srun"]
+                defaultResourceParams = ["--nodes=1", "--ntasks=1", "--cpus-per-task=8", "--mem=32G", "--gres=gpu:1", "--time=00:05:00"]
+                paramsToUse.extend(defaultResourceParams)
+
+                if args.prompt != None:
+                    # You're gonna need this to create the curl request for the ollama http api
+                    import json
+
+                    # Set the output file
+                    paramsToUse.append(f"--output='{args.model}.out'")
+
+                    # Design the curl request to get the ollama model response
+                    paramsToUse.append("curl")
+                    paramsToUse.append("http://localhost:11434/api/generate") # /generate is made for a single response, as intended for --prompt
+                    paramsToUse.append("-d")
+
+                    # Design the parameters to be received by ollama
+                    jsonParams = {
+                        "model": args.model,
+                        "prompt": args.prompt,
+                        "stream": False,
+                        "options": {
+                            "temperature": args.temperature,
+                        } 
+                    }
+                    if args.max_tokens != None:
+                        jsonParams["options"]["num_ctx"] = args.max_tokens
+
+                    # Now turn the dict into a json string to put in the params
+                    paramsToUse.append( json.dumps(jsonParams) )
+
+                else:
+                    # Interactive mode
+                    pass
+
+            else:
+                # See if it can be found in the OpenAI API. (maybe use a try block)
+                pass
+
+        else:
+            print("""ERROR! No model provided to run.
+This means 1) You didn't provide a model name (either to run locally from Ollama or for the OpenAI API),
+AND 2) There are no local models downloaded to default to.
+Download a model with localmodels download [modelname], or provide a valid model name for the OpenAI API with localmodels chat --model [modelname]""")
+            exit(1)
+
+    elif args.command == "stop":
+        pass
+
+    elif args.command == "list":
+        pass
+
+    elif args.command == "download":
+        pass
+
+    elif args.command == "delete":
+        pass
+
+    elif args.command == "consumption":
+        pass
 
 if __name__ == "__main__":
     main()

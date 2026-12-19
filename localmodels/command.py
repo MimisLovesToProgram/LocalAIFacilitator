@@ -130,11 +130,15 @@ consChoiceGroup.add_argument(
     help="Provided an integer chat ID (found from localmodels list chats), getting the consumption of the model for each response in that chat."
 )
 
+# The setdefault command subparser
+
 # The final list of commands / arguments given
 args = argParser.parse_args()
 
 
 def main():
+    # TODO: Also start the ollama server here, in case it's not already running.
+    
     if args.command == "chat":
 
         if args.model != "":
@@ -143,7 +147,7 @@ def main():
             if args.model in getDownloadedModels():
                 # The list of parameters / arguments to pass to the command that will create the Slurm job.
                 paramsToUse = ["srun"]
-                defaultResourceParams = ["--nodes=1", "--ntasks=1", "--cpus-per-task=8", "--mem=32G", "--gres=gpu:1", "--time=00:05:00"]
+                defaultResourceParams = [f"--job-name={args.model}_inference", "--nodes=1", "--ntasks=1", "--cpus-per-task=8", "--mem=32G", "--gres=gpu:1", "--time=04:00:00"]
                 paramsToUse.extend(defaultResourceParams)
 
                 if args.prompt != None:
@@ -163,9 +167,10 @@ def main():
                         "model": args.model,
                         "prompt": args.prompt,
                         "stream": False,
+                        "keep_alive": "10m",
                         "options": {
                             "temperature": args.temperature,
-                        } 
+                        }
                     }
                     if args.max_tokens != None:
                         jsonParams["options"]["num_ctx"] = args.max_tokens
@@ -175,10 +180,15 @@ def main():
 
                 else:
                     # Interactive mode
-                    pass
+                    paramsToUse.append("--pty")
+                    paramsToUse.append("ollama")
+                    paramsToUse.append("run")
+                    paramsToUse.append(args.model)
+                    paramsToUse.append("--keepalive")
+                    paramsToUse.append("10m")
 
             else:
-                # See if it can be found in the OpenAI API. (maybe use a try block)
+                # See if it can be found in the OpenAI API. (maybe use a try block). This will be built after the command can work with Ollama.
                 pass
 
         else:

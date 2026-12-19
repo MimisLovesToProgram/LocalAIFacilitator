@@ -35,6 +35,7 @@ localmodels chat [OPTIONS]
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `--prompt` | String | Interactive mode | Prompt to submit as a Slurm job to run in the background and get store the output in a .out file |
+| `--continue` | Integer | New chat | Show the selected previous chat's message history and continue from there. |
 | `--model` | String | First available local model | Model to use for the conversation. |
 | `--temperature` | Float | `0.3` | Controls response variability and creativity. |
 | `--max-tokens` | Integer | Ollama default | Maximum generation/context token limit, subject to model and Ollama configuration. |
@@ -203,8 +204,8 @@ localmodels setdefault [OPTIONS]
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `--nodes` | Integer | `1` | The number of compute nodes used to make the AI computation. |
-| `--ntasks` | Integer | `1` | The number of processes opened to make the AI computation. |
-| `--cpus-per-task` | Integer | `8` | The number of processing units allocated to the AI job |
+| `--ntasks` | Integer | `1` | The number of processes (tasks) opened to make the AI computation. |
+| `--cpus-per-task` | Integer | `8` | The number of processing units allocated to the AI job. |
 | `--mem` | Integer | `32` | The GBs of RAM allocated to the AI. |
 | `--gpus` | Integer | `1` | The number of GPUs allocated to the AI job. |
 | `--time` | String | `"04:00:00"` | The maximum amount of time the AI job is allowed to run. Formatted "HH:MM:SS". |

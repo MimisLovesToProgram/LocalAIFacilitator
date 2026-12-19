@@ -1,8 +1,18 @@
 # To parse the arguments given to the command
 import argparse
 
+# To get available models to set the default
+import subprocess
+
+# You're gonna need this to create the curl request for the ollama http api
+import json
+
+# To access the filepaths of files such as chats.json and slurm_defaults.json to provide to command functions
+from pathlib import Path
+
 # Our sub-command functions
-from localmodels.commands.list import getDownloadedModels
+from commands.list import getDownloadedModels
+from commands.setdefault import getDefaultSlurmResources
 
 def getDefaultModel():
     """
@@ -10,9 +20,6 @@ def getDefaultModel():
     That model will be queried in case no model is provided by the user in the chat option.
     If no models are found, throw an error that no models are downloaded.
     """
-
-    # To get available models to set the default
-    import subprocess
 
     try:
         # List the models Ollama sees -> Get the 2 first lines (the headers & the first model found) -> Get the last line (first model found) -> Get the name (1st string separated by spaces)
@@ -29,6 +36,7 @@ def getDefaultModel():
         # Return an empty string, meaning there was no ollama model found.
         return ""
 
+
 # The parsers for arguments, and sub-arguments (commands & their arguments)
 argParser = argparse.ArgumentParser()
 command_subparser = argParser.add_subparsers(
@@ -44,6 +52,13 @@ chatParser.add_argument(
     type=str,
     required=False,
     help="A parameter that receives a prompt text from the user & schedules a Slurm batch for the response to be produced. Without this, the chat is interactive in the user's terminal."
+)
+chatParser.add_argument(
+    "-c",
+    "--continue",
+    type=int,
+    required=False,
+    help="Determines whether to continue a conversation from a previous chat or make a new one. Without this, a new chat starts by default."
 )
 chatParser.add_argument(
     "-m",
@@ -131,6 +146,49 @@ consChoiceGroup.add_argument(
 )
 
 # The setdefault command subparser
+setdefaultParser = command_subparser.add_parser("setdefault")
+setdefaultParser.add_argument(
+    "--nodes",
+    type=int,
+    default=1,
+    help="The number of compute nodes used to make the AI computation."
+)
+setdefaultParser.add_argument(
+    "--ntasks",
+    type=int,
+    default=1,
+    help="The number of processes (tasks) opened to make the AI computation."
+)
+setdefaultParser.add_argument(
+    "--cpus-per-task",
+    type=int,
+    default=8,
+    help="The number of processing units allocated to the AI job."
+)
+setdefaultParser.add_argument(
+    "--mem",
+    type=int,
+    default=32,
+    help="The GBs of RAM allocated to the AI."
+)
+setdefaultParser.add_argument(
+    "--gpus",
+    type=int,
+    default=1,
+    help="The number of GPUs allocated to the AI job."
+)
+setdefaultParser.add_argument(
+    "--time",
+    type=str,
+    default="04:00:00",
+    help="The maximum amount of time the AI job is allowed to run. Formatted 'HH:MM:SS'."
+)
+setdefaultParser.add_argument(
+    "--alivetime",
+    type=int,
+    default=10,
+    help="The number of minutes the AI model loaded for a response stays in memory."
+)
 
 # The final list of commands / arguments given
 args = argParser.parse_args()
@@ -145,15 +203,16 @@ def main():
 
             # If the model is found in ollama, run it here locally. Otherwise, see if it can be found with the OpenAI API.
             if args.model in getDownloadedModels():
+                # Get the default Slurm resources to use
+                default_resources_filepath = str( Path(__file__).resolve().parent / "slurm_defaults.json" )
+                def_resources = getDefaultSlurmResources(default_resources_filepath, ["nodes", "ntasks", "cpus-per-task", "mem", "gpus", "time", "alivetime"])
+
                 # The list of parameters / arguments to pass to the command that will create the Slurm job.
                 paramsToUse = ["srun"]
-                defaultResourceParams = [f"--job-name={args.model}_inference", "--nodes=1", "--ntasks=1", "--cpus-per-task=8", "--mem=32G", "--gres=gpu:1", "--time=04:00:00"]
+                defaultResourceParams = [f"--job-name={args.model}_inference", f"--nodes={def_resources['nodes']}", f"--ntasks={def_resources['ntasks']}", f"--cpus-per-task={def_resources['cpus-per-task']}", f"--mem={def_resources['mem']}G", f"--gres=gpu:{def_resources['gpus']}", f"--time={def_resources['time']}"]
                 paramsToUse.extend(defaultResourceParams)
 
                 if args.prompt != None:
-                    # You're gonna need this to create the curl request for the ollama http api
-                    import json
-
                     # Set the output file
                     paramsToUse.append(f"--output='{args.model}.out'")
 
@@ -167,7 +226,7 @@ def main():
                         "model": args.model,
                         "prompt": args.prompt,
                         "stream": False,
-                        "keep_alive": "10m",
+                        "keep_alive": f"{def_resources['alivetime']}m",
                         "options": {
                             "temperature": args.temperature,
                         }
@@ -185,7 +244,9 @@ def main():
                     paramsToUse.append("run")
                     paramsToUse.append(args.model)
                     paramsToUse.append("--keepalive")
-                    paramsToUse.append("10m")
+                    paramsToUse.append(f"{def_resources['alivetime']}m")
+
+                # Now that you have the command options, use them in a new function to get responses from the model & save the chat
 
             else:
                 # See if it can be found in the OpenAI API. (maybe use a try block). This will be built after the command can work with Ollama.

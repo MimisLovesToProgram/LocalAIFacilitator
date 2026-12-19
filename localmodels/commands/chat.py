@@ -1,6 +1,5 @@
 import json
 import subprocess
-import ollama # TODO: Consider just using the HTTP API to call it through slurm, not from here
 
 def chat(model:str, chatid:int = -1):
   """

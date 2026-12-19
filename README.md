@@ -191,3 +191,21 @@ localmodels consumption --model llama3
 # Inspect a specific conversation
 localmodels consumption --chat 1
 ```
+
+## 7. Setdefault
+
+Change the default resource configurations Slurm uses to open new AI computation jobs.
+
+```bash
+localmodels setdefault [OPTIONS]
+```
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `--nodes` | Integer | `1` | The number of compute nodes used to make the AI computation. |
+| `--ntasks` | Integer | `1` | The number of processes opened to make the AI computation. |
+| `--cpus-per-task` | Integer | `8` | The number of processing units allocated to the AI job |
+| `--mem` | Integer | `32` | The GBs of RAM allocated to the AI. |
+| `--gpus` | Integer | `1` | The number of GPUs allocated to the AI job. |
+| `--time` | String | `"04:00:00"` | The maximum amount of time the AI job is allowed to run. Formatted "HH:MM:SS". |
+| `--alivetime` | Integer | `10` | The number of minutes the AI model loaded for a response stays in memory. |

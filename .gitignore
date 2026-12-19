@@ -3,3 +3,5 @@ slurm-*.out
 
 # And, of course, not the .env either.
 .env
+
+localmodels/commands/__pycache__

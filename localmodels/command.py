@@ -11,8 +11,10 @@ import json
 from pathlib import Path
 
 # Our sub-command functions
+from commands.chat import interactiveChat
 from commands.list import getDownloadedModels
 from commands.setdefault import getDefaultSlurmResources
+
 
 def getDefaultModel():
     """
@@ -56,8 +58,9 @@ chatParser.add_argument(
 chatParser.add_argument(
     "-c",
     "--continue",
+    dest="chatid",
     type=int,
-    required=False,
+    default=-1,
     help="Determines whether to continue a conversation from a previous chat or make a new one. Without this, a new chat starts by default."
 )
 chatParser.add_argument(
@@ -123,10 +126,21 @@ downloadParser.add_argument(
 
 # The delete command subparser
 deleteParser = command_subparser.add_parser("delete")
-deleteParser.add_argument(
+deleteParser.set_defaults(deleteTarget="model")
+deleteWhatSubparser = deleteParser.add_subparsers(
+    dest="deleteTarget"
+)
+deleteModelParser = deleteWhatSubparser.add_parser("model")
+deleteModelParser.add_argument(
     "model",
     type=str,
     help="Required argument to determine which local model to delete."
+)
+deleteChatParser = deleteWhatSubparser.add_parser("chat")
+deleteChatParser.add_argument(
+    "chat",
+    type=int,
+    help="Required argument to determine which chat to delete."
 )
 
 # The consumption command subparser
@@ -195,8 +209,6 @@ args = argParser.parse_args()
 
 
 def main():
-    # TODO: Also start the ollama server here, in case it's not already running.
-    
     if args.command == "chat":
 
         if args.model != "":
@@ -239,14 +251,32 @@ def main():
 
                 else:
                     # Interactive mode
-                    paramsToUse.append("--pty")
-                    paramsToUse.append("ollama")
-                    paramsToUse.append("run")
-                    paramsToUse.append(args.model)
-                    paramsToUse.append("--keepalive")
-                    paramsToUse.append(f"{def_resources['alivetime']}m")
 
-                # Now that you have the command options, use them in a new function to get responses from the model & save the chat
+                    # Design the curl request to get the ollama model response
+                    paramsToUse.append("curl")
+                    paramsToUse.append("-sS")
+                    paramsToUse.append("--no-buffer")
+                    paramsToUse.append("http://localhost:11434/api/chat") # /chat is made for also providing a message history
+                    paramsToUse.append("-d")
+
+                    # Design the parameters to be received by ollama
+                    jsonParams = {
+                        "model": args.model,
+                        "messages": [], # They will be filled by the chat function below
+                        "stream": True,
+                        "keep_alive": f"{def_resources['alivetime']}m",
+                        "options": {
+                            "temperature": args.temperature,
+                        }
+                    }
+                    if args.max_tokens != None:
+                        jsonParams["options"]["num_ctx"] = args.max_tokens
+
+                    # Now turn the dict into a json string to put in the params
+                    paramsToUse.append( json.dumps(jsonParams) )
+
+                    # Now that you have the command options, use them in a new function to get responses from the model & save the chat
+                    interactiveChat(paramsToUse, args.chatid)
 
             else:
                 # See if it can be found in the OpenAI API. (maybe use a try block). This will be built after the command can work with Ollama.

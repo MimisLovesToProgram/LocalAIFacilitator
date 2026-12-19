@@ -135,10 +135,16 @@ localmodels download llama3
 
 ## 5. Delete
 
-Remove a locally installed Ollama model.
+Remove a locally installed Ollama model, or delete a chat from the chat history (if the --chat option is provided).
 
+| Option | Description |
+|---|---|
+| `model MODEL` | Deletes the model specified, if it can be found on Ollama. |
+| `chat CHATID` | Deletes the chat with chat id CHATID if it can be found. |
+
+To delete a model:
 ```bash
-localmodels delete MODEL
+localmodels delete model MODEL
 ```
 
 - Deletes the specified model if it exists locally.
@@ -148,6 +154,22 @@ localmodels delete MODEL
 
 ```bash
 localmodels delete llama3
+```
+
+---
+
+To delete a chat:
+```bash
+localmodels delete chat CHATID
+```
+
+- Deletes the chat with the chat id specified.
+- Notifies the user if the chat cannot be found.
+
+**Example**
+
+```bash
+localmodels delete --chat 1
 ```
 
 ## 6. Consumption

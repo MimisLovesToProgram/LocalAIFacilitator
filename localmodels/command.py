@@ -241,21 +241,17 @@ def main():
                 def_resources = getDefaultSlurmResources(["nodes", "ntasks", "cpus-per-task", "mem", "gpus", "time", "alivetime"])
 
                 # The list of parameters / arguments to pass to the command that will create the Slurm job.
-                paramsToUse = ["srun"]
-                defaultResourceParams = [f"--job-name={args.model}_inference", f"--nodes={def_resources['nodes']}", f"--ntasks={def_resources['ntasks']}", f"--cpus-per-task={def_resources['cpus-per-task']}", f"--mem={def_resources['mem']}G", f"--gres=gpu:{def_resources['gpus']}", f"--time={def_resources['time']}"]
-                paramsToUse.extend(defaultResourceParams)
+                slurmParams = ["srun"]
+                defaultResourceParams = [f"--job-name=ollama_server", f"--nodes={def_resources['nodes']}", f"--ntasks={def_resources['ntasks']}", f"--cpus-per-task={def_resources['cpus-per-task']}", f"--mem={def_resources['mem']}G", f"--gres=gpu:{def_resources['gpus']}", f"--time={def_resources['time']}"]
+                slurmParams.extend(defaultResourceParams)
+                slurmParams.append("ollama")
+                slurmParams.append("serve")
 
                 if args.prompt != None:
-                    # Set the output file
-                    paramsToUse.append(f"--output='{args.model}.out'")
-
-                    # Design the curl request to get the ollama model response
-                    paramsToUse.append("curl")
-                    paramsToUse.append("http://localhost:11434/api/generate") # /generate is made for a single response, as intended for --prompt
-                    paramsToUse.append("-d")
+                    # Single-prompt query
 
                     # Design the parameters to be received by ollama
-                    jsonParams = {
+                    ollamaParams = {
                         "model": args.model,
                         "prompt": args.prompt,
                         "stream": False,
@@ -265,23 +261,15 @@ def main():
                         }
                     }
                     if args.max_tokens != None:
-                        jsonParams["options"]["num_ctx"] = args.max_tokens
+                        ollamaParams["options"]["num_ctx"] = args.max_tokens
 
-                    # Now turn the dict into a json string to put in the params
-                    paramsToUse.append( json.dumps(jsonParams) )
+                    # TODO: Now call the prompt function
 
                 else:
                     # Interactive mode
 
-                    # Design the curl request to get the ollama model response
-                    paramsToUse.append("curl")
-                    paramsToUse.append("-sS")
-                    paramsToUse.append("--no-buffer")
-                    paramsToUse.append("http://localhost:11434/api/chat") # /chat is made for also providing a message history
-                    paramsToUse.append("-d")
-
                     # Design the parameters to be received by ollama
-                    jsonParams = {
+                    ollamaParams = {
                         "model": args.model,
                         "messages": [], # They will be filled by the chat function below
                         "stream": True,
@@ -291,13 +279,10 @@ def main():
                         }
                     }
                     if args.max_tokens != None:
-                        jsonParams["options"]["num_ctx"] = args.max_tokens
-
-                    # Now turn the dict into a json string to put in the params
-                    paramsToUse.append( json.dumps(jsonParams) )
+                        ollamaParams["options"]["num_ctx"] = args.max_tokens
 
                     # Now that you have the command options, use them in a new function to get responses from the model & save the chat
-                    interactiveChat(paramsToUse, args.chatid)
+                    interactiveChat(slurmParams, args.chatid)
 
             else:
                 # See if it can be found in the OpenAI API. (maybe use a try block). This will be built after the command can work with Ollama.

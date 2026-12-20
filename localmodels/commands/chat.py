@@ -48,6 +48,7 @@ def ensureOllamaServerRunsOnSlurm(slurm_params:list, keep_ollama_server:bool) ->
     # If it's not running, run it with Slurm.
     subprocess.Popen(
         slurm_params,
+        env={"OLLAMA_MODELS": "/usr/share/ollama/.ollama/models"}, # The default path for models
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -59,36 +60,45 @@ def ensureOllamaServerRunsOnSlurm(slurm_params:list, keep_ollama_server:bool) ->
     # If it's running, check if it's on Slurm. It's job name should always be OLLAMA_SERVER_SLURM_JOBNAME
     ollama_serve_slurm = subprocess.run(f"squeue -h --name {OLLAMA_SERVER_SLURM_JOBNAME}", shell=True, capture_output=True, text=True)
     
-    if ollama_serve_slurm.stdout == "":
-      # If it's not on Slurm, kill it & run it on Slurm.
-      pid = ollama_serve_status.stdout.split()[0] # The output is like "2013 /usr/local/bin/ollama serve"
-      kill_result = subprocess.run(f"kill -TERM {pid}", shell=True, capture_output=True, text=True)
+    # If it's not on Slurm, stop the service & run it on Slurm, unless the user has no problem with this
+    if ollama_serve_slurm.stdout == "" and not keep_ollama_server:
+      print("""
+IMPORTANT! Ollama's server is currently running outside of slurm (likely as a service in systemctl).
+If it's queried that way, Slurm can have no effect, so expect no resource allocation.
+To stop this service temporarily & run it using Slurm, 'systemctl stop ollama' needs to be ran. The service can be restarted anytime with 'systemctl restart ollama'.
+Or, you can let the command run normally on the already running ollama server without slurm, by passing --keep-ollama-server
+""")
+      choice = input("Do you wish to continue with running the ollama server from Slurm? [y/n] ").lower()
+      if choice == "y":
+        stop_ollama = subprocess.run("systemctl stop ollama", shell=True, capture_output=True, text=True)
 
-      # If the kill failed, either ask the user to run with sudo or to stop running the ollama server themselves
-      if kill_result.returncode != 0 and not keep_ollama_server:
-        print(
+        # If the stop failed, either ask the user to stop running the ollama server themselves
+        if stop_ollama.returncode != 0:
+          print(
 f"""
-ERROR: Failed to kill the currently running ollama server. Message: {kill_result.stderr}
-Attempted to kill the process because the ollama server is supposed to run inside of Slurm, but it was detected running without it.
-To limit the command's resource consumption because of the ollama server, either:
-1) run it with sudo,
-2) Execute the following command to manually stop the ollama server:
+ERROR: Failed to stop the currently running ollama server. Message: {stop_ollama.stderr}
+If you wish to continue normally, either:
+a) execute the following command to manually stop the ollama server (then the command will start it with Slurm):
 
 sudo systemctl stop ollama
 
-3) Ignore this error, by passing --keep-ollama-server to the chat subcommand.
+b) Ignore this error, by passing --keep-ollama-server to the chat subcommand.
 
 """)
-        exit(1)
+          exit(4)
 
-      subprocess.Popen(
-          slurm_params,
-          stdin=subprocess.DEVNULL,
-          stdout=subprocess.DEVNULL,
-          stderr=subprocess.DEVNULL,
-          text=True,
-          start_new_session=True
-      )
+        else:
+          # If stopping ollama succeeded, start it on slurm.
+          print("Starting ollama server on Slurm...")
+          subprocess.Popen(
+            slurm_params,
+            env={"OLLAMA_MODELS": "/usr/share/ollama/.ollama/models"}, # The default path for models
+            stdin=subprocess.DEVNULL,
+            # stdout=subprocess.DEVNULL,
+            # stderr=subprocess.DEVNULL,
+            text=True,
+            start_new_session=True
+          )
 
 
 def mainMessageLoop(client:Client, chathistory:list, ollama_params:dict) -> None:
@@ -168,7 +178,7 @@ def interactiveChat(ollama_params:dict, slurm_params:list, chatid:int = -1, keep
   else:
     chathistory = []
     if len(chats) != 0:
-      newChatId = list(chats.keys())[-1] + 1 # Take the last chat id and increment it +1
+      newChatId = int(list(chats.keys())[-1]) + 1 # Take the last chat id and increment it +1
     else:
       newChatId = 0 # If there are no chats, the first chat id is 0.
 

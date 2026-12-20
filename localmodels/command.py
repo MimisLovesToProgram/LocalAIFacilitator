@@ -11,7 +11,7 @@ import json
 import re
 
 # Our sub-command functions
-from commands.chat import interactiveChat
+from commands.chat import interactiveChat, OLLAMA_SERVER_SLURM_JOBNAME
 from commands.list import getDownloadedModels
 from commands.setdefault import getDefaultSlurmResources, setDefaultSlurmResources
 
@@ -242,7 +242,7 @@ def main():
 
                 # The list of parameters / arguments to pass to the command that will create the Slurm job.
                 slurmParams = ["srun"]
-                defaultResourceParams = [f"--job-name=ollama_server", f"--nodes={def_resources['nodes']}", f"--ntasks={def_resources['ntasks']}", f"--cpus-per-task={def_resources['cpus-per-task']}", f"--mem={def_resources['mem']}G", f"--gres=gpu:{def_resources['gpus']}", f"--time={def_resources['time']}"]
+                defaultResourceParams = [f"--job-name={OLLAMA_SERVER_SLURM_JOBNAME}", f"--nodes={def_resources['nodes']}", f"--ntasks={def_resources['ntasks']}", f"--cpus-per-task={def_resources['cpus-per-task']}", f"--mem={def_resources['mem']}G", f"--gres=gpu:{def_resources['gpus']}", f"--time={def_resources['time']}"]
                 slurmParams.extend(defaultResourceParams)
                 slurmParams.append("ollama")
                 slurmParams.append("serve")
@@ -282,7 +282,7 @@ def main():
                         ollamaParams["options"]["num_ctx"] = args.max_tokens
 
                     # Now that you have the command options, use them in a new function to get responses from the model & save the chat
-                    interactiveChat(slurmParams, args.chatid)
+                    interactiveChat(ollamaParams, slurmParams, args.chatid)
 
             else:
                 # See if it can be found in the OpenAI API. (maybe use a try block). This will be built after the command can work with Ollama.

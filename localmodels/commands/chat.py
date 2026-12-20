@@ -10,6 +10,8 @@ import subprocess
 # To query ollama and ask it to use the server you run via slurm
 from ollama import Client
 
+# The name for the Slurm job operating ollama serve
+OLLAMA_SERVER_SLURM_JOBNAME = "ollama_server"
 
 def interactiveChat(ollama_params:dict, slurm_params:list, chatid:int = -1) -> None:
   """
@@ -32,8 +34,31 @@ def interactiveChat(ollama_params:dict, slurm_params:list, chatid:int = -1) -> N
   # The last parameter in the param list is the dictionary with the parameters to be received by ollama, so get that and use it's data
   ollamaOptions = json.loads(slurm_params[-1])
 
-  # Start the ollama server on Slurm, if it's not running already on Slurm. If it is running outside slurm, kill it & run it on slurm.
-  
+  # See if the ollama server is running. Below, making sure it always runs on slurm.
+  ollama_serve_status = subprocess.run("pgrep -a ollama | grep serve", shell=True, capture_output=True, text=True)
+
+  if ollama_serve_status.stdout == "":
+    # If it's not running, run it with Slurm.
+    subprocess.Popen(
+      slurm_params,
+      stdout=subprocess.PIPE, # Like capture_output=True for subprocess.run()
+      text=True
+    )
+
+  else:
+    # If it's running, check if it's on Slurm. It's job name should always be OLLAMA_SERVER_SLURM_JOBNAME
+    ollama_serve_slurm = subprocess.run(f"squeue -h --name {OLLAMA_SERVER_SLURM_JOBNAME}", shell=True, capture_output=True, text=True)
+    
+    if ollama_serve_slurm.stdout == "":
+      # If it's not on Slurm, kill it & run it on Slurm.
+      pid = ollama_serve_status.stdout.split()[0] # The output is like "2013 /usr/local/bin/ollama serve"
+      subprocess.run(f"kill {pid}", shell=True, capture_output=True, text=True)
+
+      subprocess.Popen(
+        slurm_params,
+        stdout=subprocess.PIPE, # Like capture_output=True for subprocess.run()
+        text=True
+      )
 
   if chatid != -1:
 

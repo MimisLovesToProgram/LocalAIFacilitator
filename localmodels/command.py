@@ -4,9 +4,6 @@ import argparse
 # To get available models to set the default
 import subprocess
 
-# You're gonna need this to create the curl request for the ollama http api
-import json
-
 # Used to make sure the time parameter, if given, is valid (if you use it nowhere else, this can be moved in the validate_time function)
 import re
 
@@ -106,6 +103,11 @@ chatParser.add_argument(
     type=positive_int,
     required=False,
     help="The maximum size of the model's context."
+)
+chatParser.add_argument(
+    "--keep-ollama-server",
+    action="store_true",
+    help="If the ollama server isn't running on Slurm, don't try to kill it. However, this may take up too many resources."
 )
 
 # The stop command subparser
@@ -282,7 +284,7 @@ def main():
                         ollamaParams["options"]["num_ctx"] = args.max_tokens
 
                     # Now that you have the command options, use them in a new function to get responses from the model & save the chat
-                    interactiveChat(ollamaParams, slurmParams, args.chatid)
+                    interactiveChat(ollamaParams, slurmParams, args.chatid, args.keep_ollama_server)
 
             else:
                 # See if it can be found in the OpenAI API. (maybe use a try block). This will be built after the command can work with Ollama.

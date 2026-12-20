@@ -33,7 +33,7 @@ def ensureOllamaServerActive() -> None:
     raise RuntimeError("Ollama server failed to start!")
 
 
-def ensureOllamaServerRunsOnSlurm(slurm_params:list) -> None:
+def ensureOllamaServerRunsOnSlurm(slurm_params:list, keep_ollama_server:bool) -> None:
   """
   Check if the ollama server is running. If it's not, immediately start it on Slurm.
   If it is:
@@ -47,9 +47,12 @@ def ensureOllamaServerRunsOnSlurm(slurm_params:list) -> None:
   if ollama_serve_status.stdout == "":
     # If it's not running, run it with Slurm.
     subprocess.Popen(
-      slurm_params,
-      stdout=subprocess.PIPE, # Like capture_output=True for subprocess.run()
-      text=True
+        slurm_params,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        start_new_session=True
     )
 
   else:
@@ -59,12 +62,32 @@ def ensureOllamaServerRunsOnSlurm(slurm_params:list) -> None:
     if ollama_serve_slurm.stdout == "":
       # If it's not on Slurm, kill it & run it on Slurm.
       pid = ollama_serve_status.stdout.split()[0] # The output is like "2013 /usr/local/bin/ollama serve"
-      subprocess.run(f"kill {pid}", shell=True, capture_output=True, text=True)
+      kill_result = subprocess.run(f"kill -TERM {pid}", shell=True, capture_output=True, text=True)
+
+      # If the kill failed, either ask the user to run with sudo or to stop running the ollama server themselves
+      if kill_result.returncode != 0 and not keep_ollama_server:
+        print(
+f"""
+ERROR: Failed to kill the currently running ollama server. Message: {kill_result.stderr}
+Attempted to kill the process because the ollama server is supposed to run inside of Slurm, but it was detected running without it.
+To limit the command's resource consumption because of the ollama server, either:
+1) run it with sudo,
+2) Execute the following command to manually stop the ollama server:
+
+sudo systemctl stop ollama
+
+3) Ignore this error, by passing --keep-ollama-server to the chat subcommand.
+
+""")
+        exit(1)
 
       subprocess.Popen(
-        slurm_params,
-        stdout=subprocess.PIPE, # Like capture_output=True for subprocess.run()
-        text=True
+          slurm_params,
+          stdin=subprocess.DEVNULL,
+          stdout=subprocess.DEVNULL,
+          stderr=subprocess.DEVNULL,
+          text=True,
+          start_new_session=True
       )
 
 
@@ -100,7 +123,7 @@ def mainMessageLoop(client:Client, chathistory:list, ollama_params:dict) -> None
     query = input("\n>>> ")
 
 
-def interactiveChat(ollama_params:dict, slurm_params:list, chatid:int = -1) -> None:
+def interactiveChat(ollama_params:dict, slurm_params:list, chatid:int = -1, keep_ollama_server=False) -> None:
   """
   Chat with a model. Supports loading past conversations via a json file. Creates a Slurm process to run the AI (ollama serve).
   Receives a dictionary for the ollama chat / generate prompt, a list for all the parameters slurm needs (resources),
@@ -118,7 +141,7 @@ def interactiveChat(ollama_params:dict, slurm_params:list, chatid:int = -1) -> N
     print(f"ERROR: The chat requested ({chatid}) does not exist! Run 'localmodels list chats' to see the list of available chats.")
     exit(1)
 
-  ensureOllamaServerRunsOnSlurm(slurm_params)
+  ensureOllamaServerRunsOnSlurm(slurm_params, keep_ollama_server)
   ensureOllamaServerActive()
 
   client = Client(host="http://localhost:11434")

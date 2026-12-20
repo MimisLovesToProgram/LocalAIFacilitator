@@ -220,6 +220,11 @@ setdefaultParser.add_argument(
     type=int,
     help="The number of minutes the AI model loaded for a response stays in memory."
 )
+setdefaultParser.add_argument(
+    "--reset",
+    action="store_true",
+    help="A flag to reset every resource to the recommended defaults."
+)
 
 # The final list of commands / arguments given
 args = argParser.parse_args()
@@ -345,6 +350,9 @@ Download a model with localmodels download [modelname], or provide a valid model
 
         if args.alivetime != None:
             changed["alivetime"] = args.alivetime
+
+        if args.reset:
+            changed = {"nodes": 1, "ntasks": 1, "cpus-per-task": 8, "mem": 32, "gpus": 1, "time": "04:00:00", "alivetime": 10}
 
         # Call setdefault's function to set the new ones
         setDefaultSlurmResources(changed)

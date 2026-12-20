@@ -232,3 +232,4 @@ localmodels setdefault [OPTIONS]
 | `--gpus` | Integer | `1` | The number of GPUs allocated to the AI job. |
 | `--time` | String | `"04:00:00"` | The maximum amount of time the AI job is allowed to run. Formatted "HH:MM:SS". |
 | `--alivetime` | Integer | `10` | The number of minutes the AI model loaded for a response stays in memory. |
+| `--reset` | Boolean | `False` | A flag to reset every resource to the recommended defaults. |

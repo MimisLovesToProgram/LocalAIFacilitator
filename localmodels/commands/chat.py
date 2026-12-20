@@ -79,7 +79,7 @@ def interactiveChat(slurm_params:list, chatid:int = -1):
     # After finishing, write the new chat history to chats.json
     chats[chatid] = chathistory
     with open(chatsFilePath, "w") as chatfile:
-      json.dump(chats, chatfile)
+      json.dump(chats, chatfile, indent=4)
 
   else:
     # This is a new chat. Run the ollama server, and start chatting immediately. Record the chat history and save it in chats.json.
@@ -123,4 +123,4 @@ def interactiveChat(slurm_params:list, chatid:int = -1):
     # After finishing, write the new chat history to chats.json
     chats[newChatId] = chathistory
     with open(chatsFilePath, "w") as chatfile:
-      json.dump(chats, chatfile)
+      json.dump(chats, chatfile, indent=4)

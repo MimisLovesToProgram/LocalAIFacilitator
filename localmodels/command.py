@@ -7,13 +7,13 @@ import subprocess
 # You're gonna need this to create the curl request for the ollama http api
 import json
 
-# To access the filepaths of files such as chats.json and slurm_defaults.json to provide to command functions
-from pathlib import Path
+# Used to make sure the time parameter, if given, is valid (if you use it nowhere else, this can be moved in the validate_time function)
+import re
 
 # Our sub-command functions
 from commands.chat import interactiveChat
 from commands.list import getDownloadedModels
-from commands.setdefault import getDefaultSlurmResources
+from commands.setdefault import getDefaultSlurmResources, setDefaultSlurmResources
 
 
 def getDefaultModel():
@@ -37,6 +37,30 @@ def getDefaultModel():
     except:
         # Return an empty string, meaning there was no ollama model found.
         return ""
+
+
+def positive_int(value):
+    """
+    Used as a filter to certain arguments in argparse, to make sure they are positive (>0) integers.
+    """
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"Invalid integer: {value}")
+
+    if number <= 0:
+        raise argparse.ArgumentTypeError("Value must be a positive integer (> 0)")
+
+    return number
+
+
+def validate_time(value):
+    pattern = r"^[0-9]{2}:[0-9]{2}:[0-9]{2}$"
+
+    if not re.fullmatch(pattern, value):
+        raise argparse.ArgumentTypeError("Time must be formatted as 'HH:MM:SS'")
+
+    return value
 
 
 # The parsers for arguments, and sub-arguments (commands & their arguments)
@@ -79,7 +103,7 @@ chatParser.add_argument(
 )
 chatParser.add_argument(
     "--max-tokens",
-    type=int,
+    type=positive_int,
     required=False,
     help="The maximum size of the model's context."
 )
@@ -163,44 +187,37 @@ consChoiceGroup.add_argument(
 setdefaultParser = command_subparser.add_parser("setdefault")
 setdefaultParser.add_argument(
     "--nodes",
-    type=int,
-    default=1,
+    type=positive_int,
     help="The number of compute nodes used to make the AI computation."
 )
 setdefaultParser.add_argument(
     "--ntasks",
-    type=int,
-    default=1,
+    type=positive_int,
     help="The number of processes (tasks) opened to make the AI computation."
 )
 setdefaultParser.add_argument(
     "--cpus-per-task",
     type=int,
-    default=8,
     help="The number of processing units allocated to the AI job."
 )
 setdefaultParser.add_argument(
     "--mem",
-    type=int,
-    default=32,
+    type=positive_int,
     help="The GBs of RAM allocated to the AI."
 )
 setdefaultParser.add_argument(
     "--gpus",
     type=int,
-    default=1,
     help="The number of GPUs allocated to the AI job."
 )
 setdefaultParser.add_argument(
     "--time",
-    type=str,
-    default="04:00:00",
+    type=validate_time,
     help="The maximum amount of time the AI job is allowed to run. Formatted 'HH:MM:SS'."
 )
 setdefaultParser.add_argument(
     "--alivetime",
     type=int,
-    default=10,
     help="The number of minutes the AI model loaded for a response stays in memory."
 )
 
@@ -216,8 +233,7 @@ def main():
             # If the model is found in ollama, run it here locally. Otherwise, see if it can be found with the OpenAI API.
             if args.model in getDownloadedModels():
                 # Get the default Slurm resources to use
-                default_resources_filepath = str( Path(__file__).resolve().parent / "slurm_defaults.json" )
-                def_resources = getDefaultSlurmResources(default_resources_filepath, ["nodes", "ntasks", "cpus-per-task", "mem", "gpus", "time", "alivetime"])
+                def_resources = getDefaultSlurmResources(["nodes", "ntasks", "cpus-per-task", "mem", "gpus", "time", "alivetime"])
 
                 # The list of parameters / arguments to pass to the command that will create the Slurm job.
                 paramsToUse = ["srun"]
@@ -303,6 +319,35 @@ Download a model with localmodels download [modelname], or provide a valid model
 
     elif args.command == "consumption":
         pass
+
+    elif args.command == "setdefault":
+        # The dictionary containing defaults that have changed
+        changed = {}
+
+        # Get what changed & add it to the dict
+        if args.nodes != None:
+            changed["nodes"] = args.nodes
+
+        if args.ntasks != None:
+            changed["ntasks"] = args.ntasks
+
+        if args.cpus_per_task != None:
+            changed["cpus-per-task"] = args.cpus_per_task
+
+        if args.mem != None:
+            changed["mem"] = args.mem
+
+        if args.gpus != None:
+            changed["gpus"] = args.gpus
+
+        if args.time != None:
+            changed["time"] = args.time
+
+        if args.alivetime != None:
+            changed["alivetime"] = args.alivetime
+
+        # Call setdefault's function to set the new ones
+        setDefaultSlurmResources(changed)
 
 if __name__ == "__main__":
     main()

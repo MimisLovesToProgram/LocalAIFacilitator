@@ -8,7 +8,8 @@ import subprocess
 import re
 
 # Our sub-command functions
-from commands.chat import interactiveChat, OLLAMA_SERVER_SLURM_JOBNAME
+from ollama_service import OLLAMA_SERVER_SLURM_JOBNAME, openTemporaryOllamaServerIfNotExists, closeTemporaryOllamaServer
+from commands.chat import interactiveChat
 from commands.list import getDownloadedModels
 from commands.setdefault import getDefaultSlurmResources, setDefaultSlurmResources
 
@@ -21,6 +22,9 @@ def getDefaultModel():
     """
 
     try:
+        # If there is no ollama server, make a temporary one
+        openTemporaryOllamaServerIfNotExists()
+
         # List the models Ollama sees -> Get the 2 first lines (the headers & the first model found) -> Get the last line (first model found) -> Get the name (1st string separated by spaces)
         ollamaListResult = subprocess.run("ollama list | tail +2 | awk '{print $1}'", shell=True, capture_output=True, text=True)
         defaultModel = ollamaListResult.stdout.rstrip()
@@ -34,6 +38,10 @@ def getDefaultModel():
     except:
         # Return an empty string, meaning there was no ollama model found.
         return ""
+
+    finally:
+        # Before we quit, make sure the temporary ollama server is done
+        closeTemporaryOllamaServer()
 
 
 def positive_int(value):
@@ -239,6 +247,7 @@ def main():
 
             # If the model is found in ollama, run it here locally. Otherwise, see if it can be found with the OpenAI API.
             if args.model in getDownloadedModels():
+
                 # Get the default Slurm resources to use
                 def_resources = getDefaultSlurmResources(["nodes", "ntasks", "cpus-per-task", "mem", "gpus", "time", "alivetime"])
 

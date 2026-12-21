@@ -1,0 +1,136 @@
+# To make sure the ollama server is running before submitting requests
+import time
+import requests
+
+# To run necessary commands for the ollama server
+import subprocess
+
+# To get the rest of the environment variables we have here, to then add the extra we need for OLLAMA_MODELS:
+import os
+
+# The name for the Slurm job operating ollama serve
+OLLAMA_SERVER_SLURM_JOBNAME = "ollama_server"
+
+# Getting environment variables & adding the default path for models
+all_env = dict(os.environ)
+env = all_env.update({"OLLAMA_MODELS": "/usr/share/ollama/.ollama/models"})
+
+# The variable holding the process object created by openTemporaryOllamaServerIfNotExists, so closeTemporaryOllamaServer can stop it
+temp_ollama_server_process = None
+
+# WARNING!!! Each function using this and closeTemporaryOllamaServer currently call both, so if many functions do that, you'll be opening & closing ollama servers all the time.
+# This is a performance issue to think about if it becomes concerning. For the time being focus on the command working.
+def openTemporaryOllamaServerIfNotExists() -> None:
+  """
+  If there is no ollama server already running, some functions such as determining the default model or seeing downloaded models require using ollama.
+  Therefore, in these cases, we can quickly create an ollama server here to get this info,
+  then if it's needed by the user's command, the server can normally start on Slurm later.
+  """
+
+  # At first, see if the ollama server is running. If it is, just quit.
+  ollama_serve_status = subprocess.run("pgrep -a ollama | grep serve", shell=True, capture_output=True, text=True)
+  if ollama_serve_status.stdout != "":
+    return
+
+  # Now create the process and put it in the global variable
+  global temp_ollama_server_process
+  temp_ollama_server_process = subprocess.Popen(
+    ["ollama", "serve"],
+    env=env,
+    stdin=subprocess.DEVNULL,
+    # stdout=subprocess.DEVNULL,
+    # stderr=subprocess.DEVNULL,
+    start_new_session=True
+  )
+
+  # Also wait for it to respond
+  ensureOllamaServerActive()
+
+
+def closeTemporaryOllamaServer() -> None:
+  """
+  Used to stop the temporary ollama server created by openTemporaryOllamaServerIfNotExists.
+  """
+
+  if temp_ollama_server_process != None:
+    temp_ollama_server_process.kill()
+
+
+def ensureOllamaServerActive() -> None:
+  """
+  Try pinging the ollama server. If it responds, exit the function and continue normally.
+  Otherwise, throw an error that the server didn't start
+  """
+
+  for _ in range(30):
+    try:
+      requests.get("http://localhost:11434/api/tags", timeout=2)
+      break
+    except requests.RequestException:
+      time.sleep(1)
+  else:
+    raise RuntimeError("Ollama server failed to start!")
+
+
+def ensureOllamaServerRunsOnSlurm(slurm_params:list, keep_ollama_server:bool) -> None:
+  """
+  Check if the ollama server is running. If it's not, immediately start it on Slurm.
+  If it is:
+  1) If it's not running on Slurm, kill it & restart it on Slurm
+  2) If it's running on Slurm, do nothing
+  """
+
+  # See if the ollama server is running. Below, making sure it always runs on slurm.
+  ollama_serve_status = subprocess.run("pgrep -a ollama | grep serve", shell=True, capture_output=True, text=True)
+
+  if ollama_serve_status.stdout == "":
+    # If it's not running, run it with Slurm.
+    subprocess.Popen(
+        slurm_params,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+  else:
+    # If it's running, check if it's on Slurm. It's job name should always be OLLAMA_SERVER_SLURM_JOBNAME
+    ollama_serve_slurm = subprocess.run(f"squeue -h --name {OLLAMA_SERVER_SLURM_JOBNAME}", shell=True, capture_output=True, text=True)
+    
+    # If it's not on Slurm, stop the service & run it on Slurm, unless the user has no problem with this
+    if ollama_serve_slurm.stdout == "" and not keep_ollama_server:
+      print("""
+IMPORTANT! Ollama's server is currently running outside of slurm (likely as a service in systemctl).
+If it's queried that way, Slurm can have no effect, so expect no resource allocation.
+To stop this service temporarily & run it using Slurm, 'systemctl stop ollama' needs to be ran. The service can be restarted anytime with 'systemctl restart ollama'.
+Or, you can let the command run normally on the already running ollama server without slurm, by passing --keep-ollama-server
+""")
+      choice = input("Do you wish to continue with running the ollama server from Slurm? [y/n] ").lower()
+      if choice == "y":
+        stop_ollama = subprocess.run("systemctl stop ollama", shell=True, capture_output=True, text=True)
+
+        # If the stop failed, either ask the user to stop running the ollama server themselves
+        if stop_ollama.returncode != 0:
+          print(
+f"""
+ERROR: Failed to stop the currently running ollama server. Message: {stop_ollama.stderr}
+If you wish to continue normally, either:
+a) execute the following command to manually stop the ollama server (then the command will start it with Slurm):
+
+sudo systemctl stop ollama
+
+b) Ignore this error, by passing --keep-ollama-server to the chat subcommand.
+
+""")
+          exit(4)
+
+        else:
+          # If stopping ollama succeeded, start it on slurm.
+          print("Starting ollama server on Slurm...")
+          subprocess.Popen(
+            slurm_params,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+          )

@@ -6,3 +6,4 @@ slurm-*.out
 .venv
 
 localmodels/commands/__pycache__
+localmodels/__pycache__

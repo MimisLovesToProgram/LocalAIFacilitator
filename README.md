@@ -1,6 +1,6 @@
 # LocalAIFacilitator
 
-**A unified CLI for managing local AI models using Slurm, Ollama, and the OpenAI API.**
+**A unified CLI for managing AI models using Slurm, Ollama, and the OpenAI API.**
 
 Run, manage, monitor, and interact with AI models on your local infrastructure without manually submitting or managing Slurm jobs.
 

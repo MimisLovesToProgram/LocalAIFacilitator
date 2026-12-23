@@ -233,3 +233,44 @@ localmodels setdefault [OPTIONS]
 | `--time` | String | `"04:00:00"` | The maximum amount of time the AI job is allowed to run. Formatted "HH:MM:SS". |
 | `--alivetime` | Integer | `10` | The number of minutes the AI model loaded for a response stays in memory. |
 | `--reset` | Boolean | `False` | A flag to reset every resource to the recommended defaults. |
+
+<br>
+
+## Important Note
+It's advisable that you configure Slurm to actually *enforce* the resource limits imposed by localmodels. Otherwise, Ollama can automatically get too many resources and cause freezes in systems with limited resources.
+
+### 1. Edit `/etc/slurm/slurm.conf`
+
+```ini
+ProctrackType=proctrack/cgroup
+TaskPlugin=task/cgroup,task/affinity
+SelectType=select/cons_tres
+SelectTypeParameters=CR_Core_Memory
+```
+
+In your node definition, set `RealMemory` (in MB) to slightly less than the value reported by `slurmd -C`, leaving room for the OS.
+
+### 2. Create or edit `/etc/slurm/cgroup.conf`
+
+```ini
+ConstrainCores=yes
+ConstrainRAMSpace=yes
+ConstrainSwapSpace=yes
+AllowedSwapSpace=0
+```
+
+### 3. Restart Slurm
+
+```bash
+sudo systemctl restart slurmctld slurmd
+```
+
+### 4. Verify
+
+This command should be killed for exceeding its memory limit:
+
+```bash
+srun --mem=100M python3 -c "x = bytearray(500*1024*1024)"
+```
+
+> **Note:** Limits only apply to processes started inside a Slurm job. If `ollama serve` is already running outside Slurm (e.g. as a systemd service), models run under that server and are **not** limited. Stop it with `sudo systemctl stop ollama` and let the server start within the job.

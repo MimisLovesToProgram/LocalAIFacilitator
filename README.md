@@ -273,4 +273,4 @@ This command should be killed for exceeding its memory limit:
 srun --mem=100M python3 -c "x = bytearray(500*1024*1024)"
 ```
 
-> **Note:** Limits only apply to processes started inside a Slurm job. If `ollama serve` is already running outside Slurm (e.g. as a systemd service), models run under that server and are **not** limited. Stop it with `sudo systemctl stop ollama` and let the server start within the job.
+> **Note:** Limits only apply to processes started inside a Slurm job. If `ollama serve` is already running outside Slurm (e.g. as a systemd service), models run under that server and are **not** limited. Stop it with `sudo systemctl stop ollama` and let the server start within the job. This can also be done through the localmodels command.

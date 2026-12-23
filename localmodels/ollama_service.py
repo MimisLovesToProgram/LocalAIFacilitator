@@ -11,12 +11,18 @@ import os
 # The name for the Slurm job operating ollama serve
 OLLAMA_SERVER_SLURM_JOBNAME = "ollama_server"
 
+# The host for the ollama server (TODO: change this dynamically later)
+OLLAMA_HOST = "localhost"
+
 # Getting environment variables & adding the default path for models
 all_env = dict(os.environ)
-env = all_env.update({"OLLAMA_MODELS": "/usr/share/ollama/.ollama/models"})
+all_env.update({"OLLAMA_MODELS": "/usr/share/ollama/.ollama/models"})
 
 # The variable holding the process object created by openTemporaryOllamaServerIfNotExists, so closeTemporaryOllamaServer can stop it
 temp_ollama_server_process = None
+
+# When opening a parallel ollama server to avoid closing a currently running one, we need to keep track of which port that one uses.
+ollama_server_port = 11434
 
 # WARNING!!! Each function using this and closeTemporaryOllamaServer currently call both, so if many functions do that, you'll be opening & closing ollama servers all the time.
 # This is a performance issue to think about if it becomes concerning. For the time being focus on the command working.
@@ -36,11 +42,10 @@ def openTemporaryOllamaServerIfNotExists() -> None:
   global temp_ollama_server_process
   temp_ollama_server_process = subprocess.Popen(
     ["ollama", "serve"],
-    env=env,
+    env=all_env,
     stdin=subprocess.DEVNULL,
-    # stdout=subprocess.DEVNULL,
-    # stderr=subprocess.DEVNULL,
-    start_new_session=True
+    stdout=subprocess.DEVNULL,
+    stderr=subprocess.DEVNULL,
   )
 
   # Also wait for it to respond
@@ -54,6 +59,7 @@ def closeTemporaryOllamaServer() -> None:
 
   if temp_ollama_server_process != None:
     temp_ollama_server_process.kill()
+    temp_ollama_server_process.wait(timeout=5) # When you make a log, put a warning there that this timer was exceeded (if the process wasn't killed)
 
 
 def ensureOllamaServerActive() -> None:
@@ -64,7 +70,7 @@ def ensureOllamaServerActive() -> None:
 
   for _ in range(30):
     try:
-      requests.get("http://localhost:11434/api/tags", timeout=2)
+      requests.get(f"http://{OLLAMA_HOST}:{ollama_server_port}/api/tags", timeout=2)
       break
     except requests.RequestException:
       time.sleep(1)
@@ -87,7 +93,7 @@ def ensureOllamaServerRunsOnSlurm(slurm_params:list, keep_ollama_server:bool) ->
     # If it's not running, run it with Slurm.
     subprocess.Popen(
         slurm_params,
-        env=env,
+        env=all_env,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -103,10 +109,11 @@ def ensureOllamaServerRunsOnSlurm(slurm_params:list, keep_ollama_server:bool) ->
 IMPORTANT! Ollama's server is currently running outside of slurm (likely as a service in systemctl).
 If it's queried that way, Slurm can have no effect, so expect no resource allocation.
 To stop this service temporarily & run it using Slurm, 'systemctl stop ollama' needs to be ran. The service can be restarted anytime with 'systemctl restart ollama'.
-Or, you can let the command run normally on the already running ollama server without slurm, by passing --keep-ollama-server
+Or, you can let the command run normally on the already running ollama server without slurm, by passing --keep-ollama-server.
+Alternatively, a new ollama server can be started with Slurm, keeping the current one intact (and also not freeing the resources it uses. Although if that server is idle, it consumes little resources).
 """)
-      choice = input("Do you wish to continue with running the ollama server from Slurm? [y/n] ").lower()
-      if choice == "y":
+      choice = input("\n[a] restart the current ollama server from Slurm?\n[b] Start a parallel ollama server on Slurm?\n[c] Keep the current one?\nChoice: ").lower()
+      if choice == "a":
         stop_ollama = subprocess.run("systemctl stop ollama", shell=True, capture_output=True, text=True)
 
         # If the stop failed, either ask the user to stop running the ollama server themselves
@@ -121,6 +128,8 @@ sudo systemctl stop ollama
 
 b) Ignore this error, by passing --keep-ollama-server to the chat subcommand.
 
+c) Re-run this command and choose to run an extra ollama server in parallel to the already running one.
+
 """)
           exit(4)
 
@@ -129,8 +138,30 @@ b) Ignore this error, by passing --keep-ollama-server to the chat subcommand.
           print("Starting ollama server on Slurm...")
           subprocess.Popen(
             slurm_params,
-            env=env,
+            env=all_env,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
           )
+
+      elif choice == "b":
+        # If they chose to open a parallel one, start it on slurm.
+        print("Starting a parallel ollama server on Slurm...")
+
+        # Try ports after 11434 and use the first that's not occupied.
+        ollama_server_port = 11435
+        while True:
+          try:
+            all_env.update({"OLLAMA_HOST": ollama_server_port})
+            subprocess.Popen(
+              slurm_params,
+              env=all_env,
+              stdin=subprocess.DEVNULL,
+              stdout=subprocess.DEVNULL,
+              stderr=subprocess.DEVNULL,
+            )
+            ensureOllamaServerActive()
+            break
+          
+          except Exception:
+            ollama_server_port += 1

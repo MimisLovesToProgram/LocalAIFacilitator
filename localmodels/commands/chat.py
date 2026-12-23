@@ -8,7 +8,7 @@ import json
 from ollama import Client
 
 # To get crucial functions for ensuring the ollama server properly runs
-from ollama_service import ensureOllamaServerRunsOnSlurm, ensureOllamaServerActive
+from ollama_service import ensureOllamaServerRunsOnSlurm, ensureOllamaServerActive, OLLAMA_HOST, ollama_server_port
 
 
 def mainMessageLoop(client:Client, chathistory:list, ollama_params:dict) -> None:
@@ -51,10 +51,15 @@ def interactiveChat(ollama_params:dict, slurm_params:list, chatid:int = -1, keep
   Returns nothing, but saves the conversation data in the chats.json file.
   """
 
-  chats = {}
+  json_chats = {}
   chatsFilePath = str( Path(__file__).resolve().parent.parent / "chats.json" )
   with open(chatsFilePath) as chatfile:
-    chats = json.load(chatfile)
+    json_chats = json.load(chatfile)
+
+  # Because JSON only has string keys but you treat them as integers, convert them to ints here, and json will turn then back to strings when writing to the file.
+  chats = {}
+  for key, value in json_chats.items():
+    chats[int(key)] = value
 
   # Throw an error message & quit if the chat requested doesn't exist
   if not chatid in chats and chatid != -1:
@@ -64,7 +69,7 @@ def interactiveChat(ollama_params:dict, slurm_params:list, chatid:int = -1, keep
   ensureOllamaServerRunsOnSlurm(slurm_params, keep_ollama_server)
   ensureOllamaServerActive()
 
-  client = Client(host="http://localhost:11434")
+  client = Client(host=f"http://{OLLAMA_HOST}:{ollama_server_port}")
 
   if chatid != -1:
     # If the chat does exist, print the chat history and let the user continue.
@@ -75,7 +80,7 @@ def interactiveChat(ollama_params:dict, slurm_params:list, chatid:int = -1, keep
         print(f">>> {message['content']}")
 
       elif message["role"] == "assistant":
-        print(message["content"])
+        print(message["content"] + "\n")
 
     # The chathistory is passed as a reference to the list so appends inside the function also change it here.
     mainMessageLoop(client, chathistory, ollama_params)

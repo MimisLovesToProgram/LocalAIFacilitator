@@ -223,7 +223,7 @@ setdefaultParser.add_argument(
 setdefaultParser.add_argument(
     "--time",
     type=validate_time,
-    help="The maximum amount of time the AI job is allowed to run. Formatted 'HH:MM:SS'."
+    help="The maximum amount of time the AI job (ollama serve) is allowed to run. Formatted 'HH:MM:SS'."
 )
 setdefaultParser.add_argument(
     "--alivetime",

@@ -16,8 +16,11 @@ from ollama import Client
 # To get crucial functions for ensuring the ollama server properly runs
 from ollama_service import ensureOllamaServerRunsOnSlurm, ensureOllamaServerActive, OLLAMA_HOST, ollama_server_port
 
+# To query OpenAI models
+from openai import OpenAI
 
-def mainMessageLoop(client:Client, chathistory:list, ollama_params:dict) -> None:
+
+def mainMessageLoop(chathistory:list, chat_params:dict, onOpenAI=False) -> None:
   """
   The main while loop where the user gives a query and the AI responds.
   Messages & inputs are printed / asked for normally, respectively.
@@ -30,27 +33,47 @@ def mainMessageLoop(client:Client, chathistory:list, ollama_params:dict) -> None
   while query != "/bye":
     chathistory.append( {"role": "user", "content": query} )
 
-    # Fill the past messages to ollama_params
-    ollama_params["messages"] = chathistory
+    # Send the query depending on the model (ollama vs OpenAI)
+    if not onOpenAI:
+      # Fill the past messages to ollama_params
+      chat_params["messages"] = chathistory
 
-    # Send the query
-    stream = client.chat(**ollama_params)
-    response = ""
+      ollamaClient = Client(host=f"http://{OLLAMA_HOST}:{ollama_server_port}")
+      stream = ollamaClient.chat(**chat_params)
+      response = ""
 
-    for chunk in stream:
-      response += chunk.message.content
-      print(chunk.message.content, end="", flush=True)
+      for chunk in stream:
+        response += chunk.message.content
+        print(chunk.message.content, end="", flush=True)
+
+      # Save the response in the chathistory
+      chathistory.append( {"role": "assistant", "content": response} )
+
+    else:
+      openAIClient = OpenAI()
+
+      response = openAIClient.responses.create(
+        model=chat_params['model'],
+        input=chathistory,
+        stream=True
+      )
+      fullanswer = ""
+
+      for event in stream:
+          if event.type == "response.output_text.delta":
+              fullanswer += event.delta
+              print(event.delta, end="", flush=True)
+
+      # Save the response in the chathistory
+      chathistory.append( {"role": "assistant", "content": fullanswer} )
 
     print() # Newline after generation
-
-    # Save the response in the chathistory
-    chathistory.append( {"role": "assistant", "content": response} )
 
     query = input("\n>>> ")
 
 
 # For now, built just for ollama models
-def interactiveChat(ollama_params:dict, slurm_params:list, chatid:int = -1, keep_ollama_server=False) -> None:
+def interactiveChat(chat_params:dict, slurm_params:list, chatid:int = -1, keep_ollama_server=False, onOpenAI=False) -> None:
   """
   Chat with a model. Supports loading past conversations via a json file. Creates a Slurm process to run the AI (ollama serve).
   Receives a dictionary for the ollama chat, a list for all the parameters slurm needs (resources),
@@ -73,10 +96,9 @@ def interactiveChat(ollama_params:dict, slurm_params:list, chatid:int = -1, keep
     print(f"ERROR: The chat requested ({chatid}) does not exist! Run 'localmodels list chats' to see the list of available chats.")
     exit(1)
 
-  ensureOllamaServerRunsOnSlurm(slurm_params, keep_ollama_server)
-  ensureOllamaServerActive()
-
-  client = Client(host=f"http://{OLLAMA_HOST}:{ollama_server_port}")
+  if not onOpenAI:
+    ensureOllamaServerRunsOnSlurm(slurm_params, keep_ollama_server)
+    ensureOllamaServerActive()
 
   if chatid != -1:
     # If the chat does exist, print the chat history and let the user continue.
@@ -90,7 +112,7 @@ def interactiveChat(ollama_params:dict, slurm_params:list, chatid:int = -1, keep
         print(message["content"] + "\n")
 
     # The chathistory is passed as a reference to the list so appends inside the function also change it here.
-    mainMessageLoop(client, chathistory, ollama_params)
+    mainMessageLoop(chathistory, chat_params, onOpenAI)
 
     # After finishing, write the new chat history to chats.json
     chats[chatid] = chathistory
@@ -105,7 +127,7 @@ def interactiveChat(ollama_params:dict, slurm_params:list, chatid:int = -1, keep
       newChatId = 0 # If there are no chats, the first chat id is 0.
 
     # The chathistory is passed as a reference to the list so appends inside the function also change it here.
-    mainMessageLoop(client, chathistory, ollama_params)
+    mainMessageLoop(chathistory, chat_params)
 
     # After finishing, write the new chat history to chats.json
     chats[newChatId] = chathistory
@@ -114,7 +136,7 @@ def interactiveChat(ollama_params:dict, slurm_params:list, chatid:int = -1, keep
 
 
 # Runs in its own process, after your command has exited
-RESPONSE_WRITER = """
+OLLAMA_RESPONSE_WRITER = """
 import json, subprocess, sys
 
 url, payload, outfile = sys.argv[1:]
@@ -130,26 +152,54 @@ with open(outfile, "w") as f:
         f.write(f"Request failed: {result.stderr}{result.stdout}\\n")
 """
 
-def promptGeneration(ollama_params:dict, slurm_params:list, keep_ollama_server=False) -> None:
+OPENAI_RESPONSE_WRITER = """
+import json, subprocess, sys
+
+url, payload, outfile = sys.argv[1:]
+result = subprocess.run(
+    ["curl", "-sS", "--fail-with-body", url, "-d", payload],
+    capture_output=True, text=True,
+)
+
+with open(outfile, "w") as f:
+    jsonResponse = json.load(result.stdout)
+    if jsonResponse['status'] != 'completed':
+      f.write(f"Response failed, with status {jsonResponse['status']}. Reason: {jsonResponse['incomplete_details']['reason']}")
+      exit()
+
+    if result.returncode == 0:
+        f.write(jsonResponse["output"]["content"]["text"] + "\\n")
+    else:
+        f.write(f"Request failed: {result.stderr}{result.stdout}\\n")
+"""
+
+def promptGeneration(chat_params:dict, slurm_params:list, keep_ollama_server=False, onOpenAI=False) -> None:
   """
-  Chat with a model, via a single prompt and response. Creates a Slurm process to run the AI (ollama serve).
-  Requires to receive a dictionary for the ollama generative prompt, and a list for all the parameters slurm needs (resources).
+  Chat with a model, via a single prompt and response. Creates a Slurm process to run the AI (ollama serve) if we're running a local model.
+  Requires to receive a dictionary for the generative prompt, and a list for all the parameters slurm needs (resources).
   Returns nothing, but saves the model's response in a file called "[modelname]_response.out", found in the directory where the command was ran.
   If there were any errors with generating the response, they will be found in the file with the same name as the response, with a .log in the end.
   """
 
-  ensureOllamaServerRunsOnSlurm(slurm_params, keep_ollama_server)
-  ensureOllamaServerActive()
-
-  url = f"http://{OLLAMA_HOST}:{ollama_server_port}/api/generate"
-  payload = json.dumps(ollama_params)
-
   # Model names can contain "/" (e.g. hf.co/...), which breaks file paths
-  safe_name = ollama_params["model"].replace("/", "_")
+  safe_name = chat_params["model"].replace("/", "_")
   outfile = os.path.join(os.getcwd(), f"{safe_name}_response.out")
 
+  payload = json.dumps(chat_params)
+
+  if not onOpenAI:
+    ensureOllamaServerRunsOnSlurm(slurm_params, keep_ollama_server)
+    ensureOllamaServerActive()
+
+    url = f"http://{OLLAMA_HOST}:{ollama_server_port}/api/generate"
+    script = OLLAMA_RESPONSE_WRITER
+    
+  else:
+    url = "https://api.openai.com/v1/responses"
+    script = OPENAI_RESPONSE_WRITER
+
   subprocess.Popen(
-    [sys.executable, "-c", RESPONSE_WRITER, url, payload, outfile],
+    [sys.executable, "-c", script, url, payload, outfile],
     stdin=subprocess.DEVNULL,
     stdout=subprocess.DEVNULL,
     stderr=open(f"{outfile}.log", "w"),

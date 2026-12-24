@@ -1,6 +1,9 @@
 # Slurm output files, in case they exist
 slurm-*.out
 
+# Ignore vscode's folder
+.vscode
+
 # Also ignoring other output files or logs
 *.log
 *.out

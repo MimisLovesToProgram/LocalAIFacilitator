@@ -4,6 +4,9 @@ import argparse
 # To get available models to set the default
 import subprocess
 
+# To load the OpenAI API key when looking for an OpenAI model
+from dotenv import load_dotenv
+
 # Used to make sure the time parameter, if given, is valid (if you use it nowhere else, this can be moved in the validate_time function)
 import re
 
@@ -297,8 +300,24 @@ def main():
                     interactiveChat(ollamaParams, slurmParams, args.chatid, args.keep_ollama_server)
 
             else:
-                # See if it can be found in the OpenAI API. (maybe use a try block). This will be built after the command can work with Ollama.
-                pass
+                # See if it can be found in the OpenAI API.
+                # Set the API key as an environment variable (thats how the OpenAI API know who you are)
+                load_dotenv(".env")
+
+                if args.prompt != None:
+                    chatParams = {
+                        "model": args.model,
+                        "input": args.prompt
+                    }
+
+                    # Call the interactive chat func
+                else:
+                    chatParams = {
+                        "model": args.model,
+                        "input": []
+                    }
+
+                    # Call the prompt function
 
         else:
             print("""ERROR! No model provided to run.

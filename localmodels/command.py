@@ -9,7 +9,7 @@ import re
 
 # Our sub-command functions
 from ollama_service import OLLAMA_SERVER_SLURM_JOBNAME, openTemporaryOllamaServerIfNotExists, closeTemporaryOllamaServer
-from commands.chat import interactiveChat
+from commands.chat import interactiveChat, promptGeneration
 from commands.list import getDownloadedModels
 from commands.setdefault import getDefaultSlurmResources, setDefaultSlurmResources
 
@@ -103,7 +103,7 @@ chatParser.add_argument(
     "-t",
     "--temperature",
     type=float,
-    default=0.3,
+    default=0.6,
     help="Sets how predictable the model's answer is. The lower the number, the higher the predictability."
 )
 chatParser.add_argument(
@@ -274,7 +274,8 @@ def main():
                     if args.max_tokens != None:
                         ollamaParams["options"]["num_ctx"] = args.max_tokens
 
-                    # TODO: Now call the prompt function
+                    # Now call the prompt function
+                    promptGeneration(ollamaParams, slurmParams, args.keep_ollama_server)
 
                 else:
                     # Interactive mode

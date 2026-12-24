@@ -1,6 +1,10 @@
 # Slurm output files, in case they exist
 slurm-*.out
 
+# Also ignoring other output files or logs
+*.log
+*.out
+
 # And, of course, not the .env either.
 .env
 .venv

@@ -4,6 +4,12 @@ from pathlib import Path
 # To parse the chat file & ollama options
 import json
 
+# To save a prompt's output file
+import os, sys
+
+# To query ollama, via another process (so the current one closes and the command line returns to normal while the AI works)
+import subprocess
+
 # To query ollama and ask it to use the server you run via slurm
 from ollama import Client
 
@@ -43,10 +49,11 @@ def mainMessageLoop(client:Client, chathistory:list, ollama_params:dict) -> None
     query = input("\n>>> ")
 
 
+# For now, built just for ollama models
 def interactiveChat(ollama_params:dict, slurm_params:list, chatid:int = -1, keep_ollama_server=False) -> None:
   """
   Chat with a model. Supports loading past conversations via a json file. Creates a Slurm process to run the AI (ollama serve).
-  Receives a dictionary for the ollama chat / generate prompt, a list for all the parameters slurm needs (resources),
+  Receives a dictionary for the ollama chat, a list for all the parameters slurm needs (resources),
   and a chat ID (if it's -1 it's a new chat, otherwise we load a past chat if it exists)
   Returns nothing, but saves the conversation data in the chats.json file.
   """
@@ -104,3 +111,49 @@ def interactiveChat(ollama_params:dict, slurm_params:list, chatid:int = -1, keep
     chats[newChatId] = chathistory
     with open(chatsFilePath, "w") as chatfile:
       json.dump(chats, chatfile, indent=4)
+
+
+# Runs in its own process, after your command has exited
+RESPONSE_WRITER = """
+import json, subprocess, sys
+
+url, payload, outfile = sys.argv[1:]
+result = subprocess.run(
+    ["curl", "-sS", "--fail-with-body", url, "-d", payload],
+    capture_output=True, text=True,
+)
+
+with open(outfile, "w") as f:
+    if result.returncode == 0:
+        f.write(json.loads(result.stdout)["response"] + "\\n")
+    else:
+        f.write(f"Request failed: {result.stderr}{result.stdout}\\n")
+"""
+
+def promptGeneration(ollama_params:dict, slurm_params:list, keep_ollama_server=False) -> None:
+  """
+  Chat with a model, via a single prompt and response. Creates a Slurm process to run the AI (ollama serve).
+  Requires to receive a dictionary for the ollama generative prompt, and a list for all the parameters slurm needs (resources).
+  Returns nothing, but saves the model's response in a file called "[modelname]_response.out", found in the directory where the command was ran.
+  If there were any errors with generating the response, they will be found in the file with the same name as the response, with a .log in the end.
+  """
+
+  ensureOllamaServerRunsOnSlurm(slurm_params, keep_ollama_server)
+  ensureOllamaServerActive()
+
+  url = f"http://{OLLAMA_HOST}:{ollama_server_port}/api/generate"
+  payload = json.dumps(ollama_params)
+
+  # Model names can contain "/" (e.g. hf.co/...), which breaks file paths
+  safe_name = ollama_params["model"].replace("/", "_")
+  outfile = os.path.join(os.getcwd(), f"{safe_name}_response.out")
+
+  subprocess.Popen(
+    [sys.executable, "-c", RESPONSE_WRITER, url, payload, outfile],
+    stdin=subprocess.DEVNULL,
+    stdout=subprocess.DEVNULL,
+    stderr=open(f"{outfile}.log", "w"),
+    start_new_session=True,
+  )
+
+  print(f"Submitted the prompt! You'll find the output at {outfile}, or errors at {outfile}.log")

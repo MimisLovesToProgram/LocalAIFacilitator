@@ -37,12 +37,12 @@ localmodels chat [OPTIONS]
 | `--prompt` | String | Interactive mode | Prompt to submit as a Slurm job to run in the background and get store the output in a .out file |
 | `--continue` | Integer | New chat | Show the selected previous chat's message history and continue from there. |
 | `--model` | String | First available local model | Model to use for the conversation. |
-| `--temperature` | Float | `0.3` | Controls response variability and creativity. |
+| `--temperature` | Float | `0.6` | Controls response variability and creativity. |
 | `--max-tokens` | Integer | Ollama default | Maximum generation/context token limit, subject to model and Ollama configuration. |
 
 **Execution modes**
 
-- **Background mode:** When `--prompt` is provided, the prompt is submitted as a Slurm job. The response is written to `[modelname]_response.out`.
+- **Background mode:** When `--prompt` is provided, the prompt is submitted in the background. The response is written to `[modelname]_response.out`.
 - **Interactive mode:** When `--prompt` is omitted, the conversation runs directly in the terminal.
 
 **Examples**

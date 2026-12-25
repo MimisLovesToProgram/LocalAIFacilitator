@@ -215,6 +215,18 @@ localmodels consumption --model llama3
 localmodels consumption --chat 1
 ```
 
+### Setting the baseline
+
+Setting a consumption baseline to compare measurements is straightforward:
+
+```bash
+localmodels consumption --set-baseline
+```
+
+This will measure the system's available consumption metrics for the amount of time shown (30s).
+It's advisable that you run this when the server is handling a workload as close to the most usual as possible.
+This will improve future estimated consumptions of the locally-ran AIs.
+
 ## 7. Setdefault
 
 Change the default resource configurations Slurm uses to open new AI computation jobs.

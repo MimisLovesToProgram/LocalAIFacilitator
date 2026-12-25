@@ -153,24 +153,36 @@ with open(outfile, "w") as f:
 """
 
 OPENAI_RESPONSE_WRITER = """
-import json, subprocess, sys
+import json, os, sys, urllib.request, urllib.error
 
 url, payload, outfile = sys.argv[1:]
-result = subprocess.run(
-    ["curl", "-sS", "--fail-with-body", url, "-d", payload],
-    capture_output=True, text=True,
-)
+
+def request():
+    req = urllib.request.Request(url, data=payload.encode(), headers={
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + os.environ.get("OPENAI_API_KEY", ""),
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=600) as r:
+            data = json.load(r)
+    except urllib.error.HTTPError as e:
+        return f"Request failed: HTTP {e.code} {e.read().decode(errors='replace')}"
+    except Exception as e:
+        return f"Request failed: {e}"
+
+    if data.get("error"):
+        return f"Response failed. Problem: {data['error'].get('message')}"
+    if data.get("status") != "completed":
+        return f"Response failed, with status {data.get('status')}. Details: {data.get('incomplete_details')}"
+
+    return "".join(
+        part["text"]
+        for item in data.get("output", []) if item.get("type") == "message"
+        for part in item.get("content", []) if part.get("type") == "output_text"
+    )
 
 with open(outfile, "w") as f:
-    jsonResponse = json.load(result.stdout)
-    if jsonResponse['status'] != 'completed':
-      f.write(f"Response failed, with status {jsonResponse['status']}. Reason: {jsonResponse['incomplete_details']['reason']}")
-      exit()
-
-    if result.returncode == 0:
-        f.write(jsonResponse["output"]["content"]["text"] + "\\n")
-    else:
-        f.write(f"Request failed: {result.stderr}{result.stdout}\\n")
+    f.write(request() + "\\n")
 """
 
 def promptGeneration(chat_params:dict, slurm_params:list, keep_ollama_server=False, onOpenAI=False) -> None:
@@ -192,18 +204,24 @@ def promptGeneration(chat_params:dict, slurm_params:list, keep_ollama_server=Fal
     ensureOllamaServerActive()
 
     url = f"http://{OLLAMA_HOST}:{ollama_server_port}/api/generate"
-    script = OLLAMA_RESPONSE_WRITER
+
+    subprocess.Popen(
+      [sys.executable, "-c", OLLAMA_RESPONSE_WRITER, url, payload, outfile],
+      stdin=subprocess.DEVNULL,
+      stdout=subprocess.DEVNULL,
+      stderr=open(f"{outfile}.log", "w"),
+      start_new_session=True,
+    )
     
   else:
     url = "https://api.openai.com/v1/responses"
-    script = OPENAI_RESPONSE_WRITER
 
-  subprocess.Popen(
-    [sys.executable, "-c", script, url, payload, outfile],
-    stdin=subprocess.DEVNULL,
-    stdout=subprocess.DEVNULL,
-    stderr=open(f"{outfile}.log", "w"),
-    start_new_session=True,
-  )
+    subprocess.Popen(
+      [sys.executable, "-c", OPENAI_RESPONSE_WRITER, url, payload, outfile],
+      stdin=subprocess.DEVNULL,
+      stdout=subprocess.DEVNULL,
+      stderr=open(f"{outfile}.log", "w"),
+      start_new_session=True,
+    )
 
   print(f"Submitted the prompt! You'll find the output at {outfile}, or errors at {outfile}.log")

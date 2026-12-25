@@ -11,11 +11,12 @@ from dotenv import load_dotenv
 import re
 
 # Our sub-command functions
-from ollama_service import OLLAMA_SERVER_SLURM_JOBNAME, openTemporaryOllamaServerIfNotExists, closeTemporaryOllamaServer, downloadModel
+from ollama_service import OLLAMA_SERVER_SLURM_JOBNAME, openTemporaryOllamaServerIfNotExists, closeTemporaryOllamaServer
 from commands.chat import interactiveChat, promptGeneration
-from commands.list import getDownloadedModels
+from commands.list import getDownloadedModels, listModels, listChats
 from commands.setdefault import getDefaultSlurmResources, setDefaultSlurmResources
 from commands.consumption import show_chat_consumption, set_baseline
+from commands.download import downloadModel
 
 def getDefaultModel():
     """
@@ -337,7 +338,11 @@ Download a model with localmodels download [modelname], or provide a valid model
         pass
 
     elif args.command == "list":
-        pass
+        if args.listTarget == "models":
+            listModels()
+
+        elif args.listTarget == "chats":
+            listChats(args.detailed)
 
     elif args.command == "download":
         downloadModel(args.model)

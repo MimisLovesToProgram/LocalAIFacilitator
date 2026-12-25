@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 import re
 
 # Our sub-command functions
-from ollama_service import OLLAMA_SERVER_SLURM_JOBNAME, openTemporaryOllamaServerIfNotExists, closeTemporaryOllamaServer
+from ollama_service import OLLAMA_SERVER_SLURM_JOBNAME, openTemporaryOllamaServerIfNotExists, closeTemporaryOllamaServer, downloadModel
 from commands.chat import interactiveChat, promptGeneration
 from commands.list import getDownloadedModels
 from commands.setdefault import getDefaultSlurmResources, setDefaultSlurmResources
@@ -340,7 +340,7 @@ Download a model with localmodels download [modelname], or provide a valid model
         pass
 
     elif args.command == "download":
-        pass
+        downloadModel(args.model)
 
     elif args.command == "delete":
         pass

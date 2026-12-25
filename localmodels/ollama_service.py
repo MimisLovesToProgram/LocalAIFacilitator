@@ -8,6 +8,12 @@ import subprocess
 # To get the rest of the environment variables we have here, to then add the extra we need for OLLAMA_MODELS:
 import os
 
+# To check of ports to run a temporary ollama server
+import socket
+
+# To download an ollama model
+from ollama import Client
+
 # The name for the Slurm job operating ollama serve
 OLLAMA_SERVER_SLURM_JOBNAME = "ollama_server"
 
@@ -18,38 +24,53 @@ OLLAMA_HOST = "localhost"
 all_env = dict(os.environ)
 all_env.update({"OLLAMA_MODELS": "/usr/share/ollama/.ollama/models"})
 
-# The variable holding the process object created by openTemporaryOllamaServerIfNotExists, so closeTemporaryOllamaServer can stop it
+# The variable holding the process object created by openTemporaryOllamaServerIfNotExists, so closeTemporaryOllamaServer can stop it. Also setting that server's port
 temp_ollama_server_process = None
+temp_ollama_server_port = None
 
 # When opening a parallel ollama server to avoid closing a currently running one, we need to keep track of which port that one uses.
 ollama_server_port = 11434
 
 # WARNING!!! Each function using this and closeTemporaryOllamaServer currently call both, so if many functions do that, you'll be opening & closing ollama servers all the time.
 # This is a performance issue to think about if it becomes concerning. For the time being focus on the command working.
-def openTemporaryOllamaServerIfNotExists() -> None:
+def openTemporaryOllamaServerIfNotExists(makeNew=False) -> None:
   """
   If there is no ollama server already running, some functions such as determining the default model or seeing downloaded models require using ollama.
   Therefore, in these cases, we can quickly create an ollama server here to get this info,
   then if it's needed by the user's command, the server can normally start on Slurm later.
+  If the user specifically wants to create a new ollama server (to avoid closing an existing one, but make that server point to different OLLAMA_MODELS, those for the ollama user), we have the makeNew parameter.
   """
 
-  # At first, see if the ollama server is running. If it is, just quit.
-  ollama_serve_status = subprocess.run("pgrep -a ollama | grep serve", shell=True, capture_output=True, text=True)
-  if ollama_serve_status.stdout != "":
+  global temp_ollama_server_process, temp_ollama_server_port
+
+  status = subprocess.run("pgrep -a ollama | grep serve", shell=True, capture_output=True, text=True)
+  if status.stdout != "" and not makeNew:
     return
 
-  # Now create the process and put it in the global variable
-  global temp_ollama_server_process
+  # First free port from 11434 upwards
+  for port in range(11434, 11534):
+    with socket.socket() as s:
+      if s.connect_ex(("127.0.0.1", port)) != 0:
+        break
+  else:
+    raise RuntimeError("No free port for ollama")
+
+  hostWithPort = f"{OLLAMA_HOST}:{port}"
   temp_ollama_server_process = subprocess.Popen(
     ["ollama", "serve"],
-    env=all_env,
+    env={**all_env, "OLLAMA_HOST": hostWithPort},
     stdin=subprocess.DEVNULL,
     stdout=subprocess.DEVNULL,
     stderr=subprocess.DEVNULL,
   )
+  temp_ollama_server_port = port
 
-  # Also wait for it to respond
-  ensureOllamaServerActive()
+  # Wait for it to respond
+  try:
+    ensureOllamaServerActive(port)
+  except RuntimeError:
+    closeTemporaryOllamaServer()
+    raise
 
 
 def closeTemporaryOllamaServer() -> None:
@@ -57,20 +78,26 @@ def closeTemporaryOllamaServer() -> None:
   Used to stop the temporary ollama server created by openTemporaryOllamaServerIfNotExists.
   """
 
-  if temp_ollama_server_process != None:
-    temp_ollama_server_process.kill()
-    temp_ollama_server_process.wait(timeout=5) # When you make a log, put a warning there that this timer was exceeded (if the process wasn't killed)
+  global temp_ollama_server_process, temp_ollama_server_port
+
+  if temp_ollama_server_process is not None:
+    temp_ollama_server_process.terminate()
+    temp_ollama_server_process.wait(timeout=5)
+    temp_ollama_server_process = None
+    temp_ollama_server_port = None
 
 
-def ensureOllamaServerActive() -> None:
+def ensureOllamaServerActive(port=None) -> None:
   """
   Try pinging the ollama server. If it responds, exit the function and continue normally.
   Otherwise, throw an error that the server didn't start
   """
 
+  port = port or ollama_server_port
+
   for _ in range(30):
     try:
-      requests.get(f"http://{OLLAMA_HOST}:{ollama_server_port}/api/tags", timeout=2)
+      requests.get(f"http://{OLLAMA_HOST}:{port}/api/tags", timeout=2)
       break
     except requests.RequestException:
       time.sleep(1)
@@ -165,3 +192,17 @@ c) Re-run this command and choose to run an extra ollama server in parallel to t
           
           except Exception:
             ollama_server_port += 1
+
+
+def downloadModel(modelname:str):
+  """
+  Download a local AI model via Ollama.
+  """
+  
+  try:
+    # makeNew=True: an already running server might use another models folder
+    openTemporaryOllamaServerIfNotExists(makeNew=True)
+    env = {**all_env, "OLLAMA_HOST": f"127.0.0.1:{temp_ollama_server_port}"}
+    subprocess.run(["ollama", "pull", modelname], env=env, check=True)
+  finally:
+    closeTemporaryOllamaServer()

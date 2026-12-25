@@ -316,14 +316,15 @@ def main():
                         "input": args.prompt
                     }
 
-                    # Call the interactive chat func
+                    interactiveChat(chatParams, [], args.chatid, onOpenAI=True)
+
                 else:
                     chatParams = {
                         "model": args.model,
                         "input": []
                     }
 
-                    # Call the prompt function
+                    promptGeneration(chatParams, [], onOpenAI=True)
 
         else:
             print("""ERROR! No model provided to run.

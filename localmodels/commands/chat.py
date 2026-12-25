@@ -20,7 +20,7 @@ from ollama_service import ensureOllamaServerRunsOnSlurm, ensureOllamaServerActi
 from openai import OpenAI
 
 # To measure consumption
-from consumption import start_measurement, end_measurement, generate_consumption_metadata
+from commands.consumption import start_measurement, end_measurement
 
 
 def mainMessageLoop(chathistory:list, chat_params:dict, onOpenAI=False) -> None:
@@ -142,7 +142,7 @@ def interactiveChat(chat_params:dict, slurm_params:list, chatid:int = -1, keep_o
       newChatId = 0 # If there are no chats, the first chat id is 0.
 
     # The chathistory is passed as a reference to the list so appends inside the function also change it here.
-    mainMessageLoop(chathistory, chat_params)
+    mainMessageLoop(chathistory, chat_params, onOpenAI)
 
     # After finishing, write the new chat history to chats.json
     chats[newChatId] = chathistory

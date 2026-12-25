@@ -15,7 +15,7 @@ from ollama_service import OLLAMA_SERVER_SLURM_JOBNAME, openTemporaryOllamaServe
 from commands.chat import interactiveChat, promptGeneration
 from commands.list import getDownloadedModels
 from commands.setdefault import getDefaultSlurmResources, setDefaultSlurmResources
-
+from commands.consumption import show_chat_consumption, set_baseline
 
 def getDefaultModel():
     """
@@ -184,6 +184,11 @@ deleteChatParser.add_argument(
 consumptionParser = command_subparser.add_parser("consumption")
 consChoiceGroup = consumptionParser.add_mutually_exclusive_group(required=True)
 consChoiceGroup.add_argument(
+    "--set-baseline",
+    action="store_true",
+    help="Measure a baseline for comparing the computer's consumption when the AI runs to the consumption when it doesn't, to attempt to isolate the consumption of the AI."
+)
+consChoiceGroup.add_argument(
     "-m",
     "--model",
     type=str,
@@ -195,6 +200,7 @@ consChoiceGroup.add_argument(
     type=int,
     help="Provided an integer chat ID (found from localmodels list chats), getting the consumption of the model for each response in that chat."
 )
+
 
 # The setdefault command subparser
 setdefaultParser = command_subparser.add_parser("setdefault")
@@ -339,7 +345,14 @@ Download a model with localmodels download [modelname], or provide a valid model
         pass
 
     elif args.command == "consumption":
-        pass
+        if args.set_baseline:
+            set_baseline()
+
+        elif args.chat != None:
+            show_chat_consumption(args.chat)
+
+        elif args.model != None:
+            pass
 
     elif args.command == "setdefault":
         # The dictionary containing defaults that have changed

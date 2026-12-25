@@ -6,22 +6,18 @@ For the consumption also include:
 - GPU energy (J)
 - CPU energy (J)
 - DRAM energy (J), if available
-- Prompt tokens
-- Generated tokens
 - Inference duration
 - Energy per 1,000 generated tokens
 
-Also, for the energy consumption: Maybe also add a parameter --set-baseline, and when it's set, measure the cpu, gpu and dram consumption for 5s.
+Also, for the energy consumption: Maybe also add a subcommand "--set-baseline", and when it's set, measure the cpu, gpu and dram consumption for 30s.
 Save those in a file like chats.json (make them hidden), and when the file e.g. "cons_baseline.json" isn't an empty dict, use the values you see there
 to also display the approximated isolated consumption (for the AI's effect only), by adding above everything else, rows for approximated gpu, cpu and dram from AI only
-(approximate by something like (current_measurement / current_ai_runtime) - (baseline / 5) ) * time_ai_ran
+(approximate by something like (current_measurement / current_ai_runtime) - (baseline / 30) ) * time_ai_ran
 
 Bonus idea: stick an extra dictionary inside every response of the assistant. This will include those basic keys to measure energy consumption afterwards:
 - GPU energy (J)
 - CPU energy (J)
 - DRAM energy (J), if available
-- Prompt tokens
-- Generated tokens
 - Inference duration
 - Energy per 1,000 generated tokens
 

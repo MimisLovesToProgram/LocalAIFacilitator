@@ -19,6 +19,9 @@ from ollama_service import ensureOllamaServerRunsOnSlurm, ensureOllamaServerActi
 # To query OpenAI models
 from openai import OpenAI
 
+# To measure consumption
+from consumption import start_measurement, end_measurement, generate_consumption_metadata
+
 
 def mainMessageLoop(chathistory:list, chat_params:dict, onOpenAI=False) -> None:
   """
@@ -38,23 +41,35 @@ def mainMessageLoop(chathistory:list, chat_params:dict, onOpenAI=False) -> None:
       # Fill the past messages to ollama_params
       chat_params["messages"] = chathistory
 
+      # Right before generation, start the consumption meter 
+      start_measurement()
+
       ollamaClient = Client(host=f"http://{OLLAMA_HOST}:{ollama_server_port}")
       stream = ollamaClient.chat(**chat_params)
       response = ""
+      response_stats = {}
 
       for chunk in stream:
         response += chunk.message.content
         print(chunk.message.content, end="", flush=True)
 
+        if chunk.done:
+          response_stats = end_measurement()
+
+          response_stats.update({
+            "tokens": chunk.eval_count,
+            "inference_time": ((chunk.prompt_eval_duration or 0) + (chunk.eval_duration or 0)) / 1000000000,
+          })
+
       # Save the response in the chathistory
-      chathistory.append( {"role": "assistant", "content": response} )
+      chathistory.append( {"role": "assistant", "content": response, "consumption": response_stats} )
 
     else:
       openAIClient = OpenAI()
 
       response = openAIClient.responses.create(
         model=chat_params['model'],
-        input=chathistory,
+        input=[ {"role": m["role"], "content": m["content"]} for m in chathistory ], # Removing consumption metrics when using OpenAI
         stream=True
       )
       fullanswer = ""

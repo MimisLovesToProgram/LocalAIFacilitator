@@ -196,13 +196,16 @@ c) Re-run this command and choose to run an extra ollama server in parallel to t
 
 def downloadModel(modelname:str):
   """
-  Download a local AI model via Ollama.
+  Download a local AI model into the ollama service's models folder.
   """
-  
+
+  # 11434 is the service's default port
   try:
-    # makeNew=True: an already running server might use another models folder
-    openTemporaryOllamaServerIfNotExists(makeNew=True)
-    env = {**all_env, "OLLAMA_HOST": f"127.0.0.1:{temp_ollama_server_port}"}
-    subprocess.run(["ollama", "pull", modelname], env=env, check=True)
-  finally:
-    closeTemporaryOllamaServer()
+    ensureOllamaServerActive(11434)
+  except RuntimeError:
+    print("There is no ollama server running on port 11434, ollama's default. Ask an administrator to start the server with 'sudo systemctl start ollama', then try this again.")
+    print("This is needed because regular users can't normally write to ollama's default directory to store models.")
+    exit()
+
+  env = {**os.environ, "OLLAMA_HOST": f"{OLLAMA_HOST}:11434"}
+  subprocess.run(["ollama", "pull", modelname], env=env, check=True)

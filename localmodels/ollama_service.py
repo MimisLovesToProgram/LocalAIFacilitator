@@ -11,8 +11,6 @@ import os
 # To check of ports to run a temporary ollama server
 import socket
 
-# To download an ollama model
-from ollama import Client
 
 # The name for the Slurm job operating ollama serve
 OLLAMA_SERVER_SLURM_JOBNAME = "ollama_server"

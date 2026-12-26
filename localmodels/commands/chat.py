@@ -22,6 +22,9 @@ from openai import OpenAI
 # To measure consumption
 from commands.consumption import start_measurement, end_measurement
 
+# To list available chats, with integer keys, and also write back to the chats file
+from commands.list import getChatDict, writeChatFile
+
 
 def mainMessageLoop(chathistory:list, chat_params:dict, onOpenAI=False) -> None:
   """
@@ -96,15 +99,7 @@ def interactiveChat(chat_params:dict, slurm_params:list, chatid:int = -1, keep_o
   Returns nothing, but saves the conversation data in the chats.json file.
   """
 
-  json_chats = {}
-  chatsFilePath = str( Path(__file__).resolve().parent.parent / "chats.json" )
-  with open(chatsFilePath) as chatfile:
-    json_chats = json.load(chatfile)
-
-  # Because JSON only has string keys but you treat them as integers, convert them to ints here, and json will turn then back to strings when writing to the file.
-  chats = {}
-  for key, value in json_chats.items():
-    chats[int(key)] = value
+  chats = getChatDict()
 
   # Throw an error message & quit if the chat requested doesn't exist
   if not chatid in chats and chatid != -1:
@@ -131,8 +126,7 @@ def interactiveChat(chat_params:dict, slurm_params:list, chatid:int = -1, keep_o
 
     # After finishing, write the new chat history to chats.json
     chats[chatid] = chathistory
-    with open(chatsFilePath, "w") as chatfile:
-      json.dump(chats, chatfile, indent=4)
+    writeChatFile(chats)
 
   else:
     chathistory = []
@@ -146,8 +140,7 @@ def interactiveChat(chat_params:dict, slurm_params:list, chatid:int = -1, keep_o
 
     # After finishing, write the new chat history to chats.json
     chats[newChatId] = chathistory
-    with open(chatsFilePath, "w") as chatfile:
-      json.dump(chats, chatfile, indent=4)
+    writeChatFile(chats)
 
 
 # Runs in its own process, after your command has exited

@@ -11,6 +11,7 @@ def downloadModel(modelname:str):
     ensureOllamaServerActive(11434)
   except RuntimeError:
     print("There is no ollama server running on port 11434, ollama's default. Ask an administrator to start the server with 'sudo systemctl start ollama', then try this again.")
+    print("Alternatively, after the server is started, ask them to run 'ollama pull [MODELNAME]' to download the model without this command.")
     print("This is needed because regular users can't normally write to ollama's default directory to store models.")
     exit()
 

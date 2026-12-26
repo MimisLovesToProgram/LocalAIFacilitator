@@ -46,10 +46,11 @@ def listChats(detailed=False) -> None:
     """
 
     # Get all chats
-    chats = {}
-    chatsFilePath = str( Path(__file__).resolve().parent.parent / "chats.json" )
-    with open(chatsFilePath) as chatfile:
-        chats = json.load(chatfile)
+    chats = getChatDict()
+
+    if len(chats) == 0:
+        print("No chats available!")
+        exit(0)
 
     # Parse the chats, get the ids
     for id, chat in chats.items():
@@ -73,3 +74,31 @@ def listChats(detailed=False) -> None:
 
             # Separator
             print("\n" + "=" * 135 + "\n")
+
+
+def getChatDict() -> dict:
+    """
+    Reads the chats.json file and returns a dictionary with the chats found.
+    Returns the chats with integer keys instead of strings as returned by json.
+    """
+
+    json_chats = {}
+    chatsFilePath = str( Path(__file__).resolve().parent.parent / "chats.json" )
+    with open(chatsFilePath) as chatfile:
+        json_chats = json.load(chatfile)
+
+    chats = {}
+    for key, value in json_chats:
+        chats[int(key)] = value
+
+    return json_chats
+
+
+def writeChatFile(chats:dict) -> None:
+    """
+    Writes to the chats.json file the chats given in 'chats'.
+    """
+
+    chatsFilePath = str( Path(__file__).resolve().parent.parent / "chats.json" )
+    with open(chatsFilePath, "w") as chatfile:
+        json.dump(chats, chatfile)

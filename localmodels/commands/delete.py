@@ -1,0 +1,38 @@
+# To make a new ollama server temporarily, if one doesn't exist
+from ollama_service import ensureOllamaServerActive, OLLAMA_HOST, all_env
+
+# To delete the models
+import subprocess
+
+# To get the list of chats to find which to delete, it it exists. Also a function to write the remaining chats
+from commands.list import getChatDict, writeChatFile
+
+
+def delete(target, rmModel=True):
+    """
+    If rmModel=True, remove a local AI model from the ollama service's models folder (we'll take the model's name in target, being a string).
+    Otherwise, deleting the chat with ID target (here it's an int)
+    """
+
+    if rmModel:
+        # 11434 is the service's default port
+        try:
+            ensureOllamaServerActive(11434)
+        except RuntimeError:
+            print("There is no ollama server running on port 11434, ollama's default. Ask an administrator to start the server with 'sudo systemctl start ollama', then try this again.")
+            print("Alternatively, after the server is started, ask them to run 'ollama rm [MODELNAME]' to delete the model without this command.")
+            print("This is needed because regular users can't normally write to ollama's default directory to delete models.")
+            exit()
+
+        env = {**all_env, "OLLAMA_HOST": f"{OLLAMA_HOST}:11434"}
+        subprocess.run(["ollama", "rm", target], env=env, check=True)
+
+    else:
+        chats = getChatDict()
+        
+        if not target in chats:
+            print(f"No chat found with ID {target}")
+            exit(1)
+        else:
+            del chats[target]
+            writeChatFile(chats)

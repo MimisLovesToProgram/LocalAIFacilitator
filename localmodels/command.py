@@ -17,6 +17,8 @@ from commands.list import getDownloadedModels, listModels, listChats
 from commands.setdefault import getDefaultSlurmResources, setDefaultSlurmResources
 from commands.consumption import show_chat_consumption, set_baseline
 from commands.download import downloadModel
+from commands.stop import stopModel
+from commands.delete import delete
 
 def getDefaultModel():
     """
@@ -335,7 +337,7 @@ Download a model with localmodels download [modelname], or provide a valid model
             exit(1)
 
     elif args.command == "stop":
-        pass
+        stopModel(args.model, args.all)
 
     elif args.command == "list":
         if args.listTarget == "models":
@@ -348,7 +350,10 @@ Download a model with localmodels download [modelname], or provide a valid model
         downloadModel(args.model)
 
     elif args.command == "delete":
-        pass
+        if args.deleteTarget == "model":
+            delete(args.model, rmModel=True)
+        elif args.deleteTarget == "chat":
+            delete(args.chat, rmModel=False)
 
     elif args.command == "consumption":
         if args.set_baseline:

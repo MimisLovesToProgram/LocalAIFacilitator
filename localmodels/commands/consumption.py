@@ -1,10 +1,16 @@
 # TODO: Modify this to use Slurm for when it's ran on multiple machines (to run it where ollama serve is ran)
 
+# Necessary libs
 import json
 import time
 from pathlib import Path
 
+# The actual consumption-measuring library
 from zeus.monitor import ZeusMonitor
+
+# To read the chats
+from commands.list import getChatDict
+
 
 # If this is changes, run setbaseline to reset the baselines to account for the change in the measurement time here
 BASELINE_SECONDS = 30
@@ -88,16 +94,7 @@ def show_chat_consumption(chatid:int):
     - Energy per 1,000 generated tokens
     """
 
-    # Load chats available
-    json_chats = {}
-    chatsFilePath = str( Path(__file__).resolve().parent.parent / "chats.json" )
-    with open(chatsFilePath) as chatfile:
-        json_chats = json.load(chatfile)
-
-    # Because JSON only has string keys but you treat them as integers, convert them to ints here, and json will turn then back to strings when writing to the file.
-    chats = {}
-    for key, value in json_chats.items():
-        chats[int(key)] = value
+    chats = getChatDict()
 
     if not chatid in chats:
         print(f"ERROR! There is no chat available with ID {chatid}")

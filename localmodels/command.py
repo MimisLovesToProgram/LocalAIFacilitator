@@ -180,11 +180,6 @@ consChoiceGroup.add_argument(
 # The setdefault command subparser
 setdefaultParser = command_subparser.add_parser("setdefault")
 setdefaultParser.add_argument(
-    "--nodes",
-    type=positive_int,
-    help="The number of compute nodes used to make the AI computation."
-)
-setdefaultParser.add_argument(
     "--ntasks",
     type=positive_int,
     help="The number of processes (tasks) opened to make the AI computation."
@@ -349,9 +344,6 @@ Download a model with localmodels download [modelname], or provide a valid model
         changed = {}
 
         # Get what changed & add it to the dict
-        if args.nodes != None:
-            changed["nodes"] = args.nodes
-
         if args.ntasks != None:
             changed["ntasks"] = args.ntasks
 
@@ -371,7 +363,7 @@ Download a model with localmodels download [modelname], or provide a valid model
             changed["alivetime"] = args.alivetime
 
         if args.reset:
-            changed = {"nodes": 1, "ntasks": 1, "cpus-per-task": 8, "mem": 32, "gpus": 1, "time": "04:00:00", "alivetime": 10}
+            changed = {"ntasks": 1, "cpus-per-task": 8, "mem": 32, "gpus": 1, "time": "04:00:00", "alivetime": 10}
 
         # Call setdefault's function to set the new ones
         setDefaultSlurmResources(changed)

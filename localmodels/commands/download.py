@@ -1,4 +1,4 @@
-from localmodels.ollama_service import ensureOllamaServerActive, OLLAMA_HOST
+from localmodels.ollama_service import ensureOllamaServerActive, HOST_IP
 import os, subprocess
 
 def downloadModel(modelname:str):
@@ -15,5 +15,5 @@ def downloadModel(modelname:str):
     print("This is needed because regular users can't normally write to ollama's default directory to store models.")
     exit()
 
-  env = {**os.environ, "OLLAMA_HOST": f"{OLLAMA_HOST}:11434"}
+  env = {**os.environ, "OLLAMA_HOST": f"{HOST_IP}:11434"}
   subprocess.run(["ollama", "pull", modelname], env=env, check=True)

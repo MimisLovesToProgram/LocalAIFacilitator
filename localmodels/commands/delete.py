@@ -1,5 +1,5 @@
 # To make a new ollama server temporarily, if one doesn't exist
-from localmodels.ollama_service import ensureOllamaServerActive, OLLAMA_HOST, all_env
+from localmodels.ollama_service import ensureOllamaServerActive, HOST_IP, all_env
 
 # To delete the models
 import subprocess
@@ -24,7 +24,7 @@ def delete(target, rmModel=True):
             print("This is needed because regular users can't normally write to ollama's default directory to delete models.")
             exit()
 
-        env = {**all_env, "OLLAMA_HOST": f"{OLLAMA_HOST}:11434"}
+        env = {**all_env, "OLLAMA_HOST": f"{HOST_IP}:11434"}
         subprocess.run(["ollama", "rm", target], env=env, check=True)
 
     else:

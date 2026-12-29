@@ -1,5 +1,5 @@
 # To make a new ollama server temporarily, if one doesn't exist
-from localmodels.ollama_service import openTemporaryOllamaServerIfNotExists, closeTemporaryOllamaServer, all_env, OLLAMA_HOST, temp_ollama_server_port
+from localmodels.ollama_service import openTemporaryOllamaServerIfNotExists, closeTemporaryOllamaServer, all_env, HOST_IP, temp_ollama_server_port
 
 # To stop the models
 import subprocess
@@ -10,7 +10,7 @@ def stopModel(modelname:str, stopall=False) -> None:
     """
 
     openTemporaryOllamaServerIfNotExists(makeNew=True)
-    env = {**all_env, "OLLAMA_HOST": f"{OLLAMA_HOST}:{temp_ollama_server_port}"}
+    env = {**all_env, "OLLAMA_HOST": f"{HOST_IP}:{temp_ollama_server_port}"}
 
     if not stopall:
         try:

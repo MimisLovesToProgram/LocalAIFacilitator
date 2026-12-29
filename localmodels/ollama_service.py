@@ -16,11 +16,7 @@ import socket
 OLLAMA_SERVER_SLURM_JOBNAME = "ollama_server"
 
 # The host for the ollama server (TODO: change this dynamically later)
-OLLAMA_HOST = "localhost"
-
-# Getting environment variables & adding the default path for models
-all_env = dict(os.environ)
-all_env.update({"OLLAMA_MODELS": "/usr/share/ollama/.ollama/models"})
+HOST_IP = "127.0.0.1"
 
 # The variable holding the process object created by openTemporaryOllamaServerIfNotExists, so closeTemporaryOllamaServer can stop it. Also setting that server's port
 temp_ollama_server_process = None
@@ -28,6 +24,10 @@ temp_ollama_server_port = 11434
 
 # When opening a parallel ollama server to avoid closing a currently running one, we need to keep track of which port that one uses.
 ollama_server_port = 11434
+
+# Getting environment variables & adding the default path for models
+all_env = dict(os.environ)
+all_env.update({"OLLAMA_MODELS": "/usr/share/ollama/.ollama/models", "OLLAMA_HOST": f"{HOST_IP}:{ollama_server_port}"})
 
 # WARNING!!! Each function using this and closeTemporaryOllamaServer currently call both, so if many functions do that, you'll be opening & closing ollama servers all the time.
 # This is a performance issue to think about if it becomes concerning. For the time being focus on the command working.
@@ -50,12 +50,12 @@ def openTemporaryOllamaServerIfNotExists(makeNew=False) -> None:
   # First free port from 11434 upwards
   for port in range(11434, 11534):
     with socket.socket() as s:
-      if s.connect_ex(("127.0.0.1", port)) != 0:
+      if s.connect_ex((HOST_IP, port)) != 0:
         break
   else:
     raise RuntimeError("No free port for ollama")
 
-  hostWithPort = f"{OLLAMA_HOST}:{port}"
+  hostWithPort = f"{HOST_IP}:{port}"
   temp_ollama_server_process = subprocess.Popen(
     ["ollama", "serve"],
     env={**all_env, "OLLAMA_HOST": hostWithPort, "OLLAMA_NOPRUNE": "1"},
@@ -70,7 +70,6 @@ def openTemporaryOllamaServerIfNotExists(makeNew=False) -> None:
     ensureOllamaServerActive(port)
   except:
     closeTemporaryOllamaServer()
-    print("server never responded")
     raise
 
 
@@ -98,7 +97,7 @@ def ensureOllamaServerActive(port=None) -> None:
 
   for _ in range(30):
     try:
-      requests.get(f"http://{OLLAMA_HOST}:{port}/api/tags", timeout=2)
+      requests.get(f"http://{HOST_IP}:{port}/api/tags", timeout=2)
       break
     except requests.RequestException:
       time.sleep(1)
@@ -172,24 +171,23 @@ c) Re-run this command and choose to run an extra ollama server in parallel to t
             stderr=subprocess.DEVNULL,
           )
 
-      elif choice == "b":
+      elif choice == "c":
         # If they chose to open a parallel one, start it on slurm.
         print("Starting a parallel ollama server on Slurm...")
 
-        # Try ports after 11434 and use the first that's not occupied.
-        ollama_server_port = 11435
-        while True:
-          try:
-            all_env.update({"OLLAMA_HOST": ollama_server_port})
-            subprocess.Popen(
-              slurm_params,
-              env=all_env,
-              stdin=subprocess.DEVNULL,
-              stdout=subprocess.DEVNULL,
-              stderr=subprocess.DEVNULL,
-            )
-            ensureOllamaServerActive()
-            break
-          
-          except Exception:
-            ollama_server_port += 1
+        # First free port from 11434 upwards
+        for port in range(11434, 11534):
+          with socket.socket() as s:
+            if s.connect_ex((HOST_IP, port)) != 0:
+              break
+        else:
+          raise RuntimeError("No free port for ollama")
+
+        all_env.update({"OLLAMA_HOST": f"{HOST_IP}:{port}"})
+        subprocess.Popen(
+          slurm_params,
+          env=all_env,
+          stdin=subprocess.DEVNULL,
+          stdout=subprocess.DEVNULL,
+          stderr=subprocess.DEVNULL,
+        )

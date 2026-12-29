@@ -1,5 +1,5 @@
 # To make a new ollama server temporarily, if one doesn't exist
-from localmodels.ollama_service import openTemporaryOllamaServerIfNotExists, closeTemporaryOllamaServer, all_env, HOST_IP, temp_ollama_server_port
+from localmodels.ollama_service import openTemporaryOllamaServerIfNotExists, closeTemporaryOllamaServer, all_env, HOST, temp_ollama_server_port
 
 # To get the downloaded models
 import subprocess
@@ -18,7 +18,7 @@ def getDownloadedModels():
     """
     openTemporaryOllamaServerIfNotExists()
 
-    ollamaListResult = subprocess.run("ollama list | tail +2 | awk '{print $1}'", shell=True, capture_output=True, text=True)
+    ollamaListResult = subprocess.run("ollama list | tail +2 | awk '{print $1}'", shell=True, capture_output=True, text=True) # TODO: Run this with slurm in the node dedicated to ollama (to be given by the user on slurm_defaults)
     models = ollamaListResult.stdout.rstrip().split("\n")
 
     # Before we quit, make sure the temporary ollama server is closed
@@ -34,7 +34,7 @@ def listModels() -> None:
 
     try:
         openTemporaryOllamaServerIfNotExists(makeNew=True)
-        env = {**all_env, "OLLAMA_HOST": f"{HOST_IP}:{temp_ollama_server_port}"}
+        env = {**all_env, "OLLAMA_HOST": f"{HOST}:{temp_ollama_server_port}"}
         subprocess.run(["ollama", "list"], env=env)
     finally:
         closeTemporaryOllamaServer()

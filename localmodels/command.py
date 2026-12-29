@@ -240,11 +240,11 @@ def main():
             if args.model in downloadedModels:
 
                 # Get the default Slurm resources to use
-                def_resources = getDefaultSlurmResources(["nodes", "ntasks", "cpus-per-task", "mem", "gpus", "time", "alivetime"])
+                def_resources = getDefaultSlurmResources(["ntasks", "cpus-per-task", "mem", "gpus", "time", "alivetime"])
 
                 # The list of parameters / arguments to pass to the command that will create the Slurm job.
                 slurmParams = ["srun"]
-                defaultResourceParams = [f"--job-name={OLLAMA_SERVER_SLURM_JOBNAME}", f"--nodes={def_resources['nodes']}", f"--ntasks={def_resources['ntasks']}", f"--cpus-per-task={def_resources['cpus-per-task']}", f"--mem={def_resources['mem']}G", f"--gres=gpu:{def_resources['gpus']}", f"--time={def_resources['time']}"]
+                defaultResourceParams = [f"--job-name={OLLAMA_SERVER_SLURM_JOBNAME}", "--nodes=1", f"--ntasks={def_resources['ntasks']}", f"--cpus-per-task={def_resources['cpus-per-task']}", f"--mem={def_resources['mem']}G", f"--gres=gpu:{def_resources['gpus']}", f"--time={def_resources['time']}"]
                 slurmParams.extend(defaultResourceParams)
                 slurmParams.append("ollama")
                 slurmParams.append("serve")

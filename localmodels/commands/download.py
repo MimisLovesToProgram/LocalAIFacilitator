@@ -1,4 +1,4 @@
-from ollama_service import ensureOllamaServerActive, OLLAMA_HOST
+from localmodels.ollama_service import ensureOllamaServerActive, OLLAMA_HOST
 import os, subprocess
 
 def downloadModel(modelname:str):

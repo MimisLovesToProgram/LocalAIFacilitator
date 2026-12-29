@@ -1,11 +1,11 @@
 # To make a new ollama server temporarily, if one doesn't exist
-from ollama_service import ensureOllamaServerActive, OLLAMA_HOST, all_env
+from localmodels.ollama_service import ensureOllamaServerActive, OLLAMA_HOST, all_env
 
 # To delete the models
 import subprocess
 
 # To get the list of chats to find which to delete, it it exists. Also a function to write the remaining chats
-from commands.list import getChatDict, writeChatFile
+from localmodels.commands.list import getChatDict, writeChatFile
 
 
 def delete(target, rmModel=True):

@@ -12,5 +12,9 @@ slurm-*.out
 .env
 .venv
 
+# Cache
 localmodels/commands/__pycache__
 localmodels/__pycache__
+
+# Shell script info
+localmodels.egg-info

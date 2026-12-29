@@ -11,43 +11,14 @@ from dotenv import load_dotenv
 import re
 
 # Our sub-command functions
-from ollama_service import OLLAMA_SERVER_SLURM_JOBNAME, openTemporaryOllamaServerIfNotExists, closeTemporaryOllamaServer
-from commands.chat import interactiveChat, promptGeneration
-from commands.list import getDownloadedModels, listModels, listChats
-from commands.setdefault import getDefaultSlurmResources, setDefaultSlurmResources
-from commands.consumption import show_chat_consumption, set_baseline
-from commands.download import downloadModel
-from commands.stop import stopModel
-from commands.delete import delete
-
-def getDefaultModel():
-    """
-    Check locally downloaded Ollama models, and get the first one.
-    That model will be queried in case no model is provided by the user in the chat option.
-    If no models are found, throw an error that no models are downloaded.
-    """
-
-    try:
-        # If there is no ollama server, make a temporary one
-        openTemporaryOllamaServerIfNotExists()
-
-        # List the models Ollama sees -> Get the 2 first lines (the headers & the first model found) -> Get the last line (first model found) -> Get the name (1st string separated by spaces)
-        ollamaListResult = subprocess.run("ollama list | tail +2 | awk '{print $1}'", shell=True, capture_output=True, text=True)
-        defaultModel = ollamaListResult.stdout.rstrip()
-
-        # If there are no models, the result will be empty. In that case, go to the Except block
-        if defaultModel == "":
-            raise Exception()
-
-        return defaultModel
-
-    except:
-        # Return an empty string, meaning there was no ollama model found.
-        return ""
-
-    finally:
-        # Before we quit, make sure the temporary ollama server is done
-        closeTemporaryOllamaServer()
+from localmodels.ollama_service import OLLAMA_SERVER_SLURM_JOBNAME, openTemporaryOllamaServerIfNotExists, closeTemporaryOllamaServer
+from localmodels.commands.chat import interactiveChat, promptGeneration
+from localmodels.commands.list import getDownloadedModels, listModels, listChats
+from localmodels.commands.setdefault import getDefaultSlurmResources, setDefaultSlurmResources
+from localmodels.commands.consumption import show_chat_consumption, set_baseline
+from localmodels.commands.download import downloadModel
+from localmodels.commands.stop import stopModel
+from localmodels.commands.delete import delete
 
 
 def positive_int(value):
@@ -102,7 +73,7 @@ chatParser.add_argument(
     "-m",
     "--model",
     type=str,
-    default=getDefaultModel(),
+    default="",
     help="The name of the model to run the query from the user. Defaults to the first available local model found."
 )
 chatParser.add_argument(
@@ -142,12 +113,13 @@ stopGroup.add_argument(
 
 # The list command subparser
 listParser = command_subparser.add_parser("list")
-listParser.set_defaults(listTarget="models")
 
 # We'll also have a sub-command here, for chats. Not required, defaults to "models" as seen above
 listChatsSubparser = listParser.add_subparsers(
     dest="listTarget"
 )
+listParser.set_defaults(listTarget="models")
+
 listChatsParser = listChatsSubparser.add_parser("chats")
 listChatsParser.add_argument(
     "-d",
@@ -255,10 +227,17 @@ args = argParser.parse_args()
 def main():
     if args.command == "chat":
 
-        if args.model != "":
+        # Now that we know we want to chat, get the downloaded model list and set the default to be the 1st one found
+        downloadedModels = getDownloadedModels()
+
+        if args.model != "" or len(downloadedModels) > 0:
+
+            # If we have local models but we weren't given one, set the default here to the first downloaded model found
+            if args.model == "":
+                args.model = downloadedModels[0]
 
             # If the model is found in ollama, run it here locally. Otherwise, see if it can be found with the OpenAI API.
-            if args.model in getDownloadedModels():
+            if args.model in downloadedModels:
 
                 # Get the default Slurm resources to use
                 def_resources = getDefaultSlurmResources(["nodes", "ntasks", "cpus-per-task", "mem", "gpus", "time", "alivetime"])

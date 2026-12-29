@@ -14,16 +14,16 @@ import subprocess
 from ollama import Client
 
 # To get crucial functions for ensuring the ollama server properly runs
-from ollama_service import ensureOllamaServerRunsOnSlurm, ensureOllamaServerActive, OLLAMA_HOST, ollama_server_port
+from localmodels.ollama_service import ensureOllamaServerRunsOnSlurm, ensureOllamaServerActive, OLLAMA_HOST, ollama_server_port
 
 # To query OpenAI models
 from openai import OpenAI
 
 # To measure consumption
-from commands.consumption import start_measurement, end_measurement
+from localmodels.commands.consumption import start_measurement, end_measurement
 
 # To list available chats, with integer keys, and also write back to the chats file
-from commands.list import getChatDict, writeChatFile
+from localmodels.commands.list import getChatDict, writeChatFile
 
 
 def mainMessageLoop(chathistory:list, chat_params:dict, onOpenAI=False) -> None:

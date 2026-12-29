@@ -24,13 +24,15 @@ all_env.update({"OLLAMA_MODELS": "/usr/share/ollama/.ollama/models"})
 
 # The variable holding the process object created by openTemporaryOllamaServerIfNotExists, so closeTemporaryOllamaServer can stop it. Also setting that server's port
 temp_ollama_server_process = None
-temp_ollama_server_port = None
+temp_ollama_server_port = 11434
 
 # When opening a parallel ollama server to avoid closing a currently running one, we need to keep track of which port that one uses.
 ollama_server_port = 11434
 
 # WARNING!!! Each function using this and closeTemporaryOllamaServer currently call both, so if many functions do that, you'll be opening & closing ollama servers all the time.
 # This is a performance issue to think about if it becomes concerning. For the time being focus on the command working.
+
+# Tip for later: If you see the most time taken in the functions using temporary servers is actually setting up the server, consider making a function for the chat subcommand to both get the defaults and the downloaded models with one temp server
 def openTemporaryOllamaServerIfNotExists(makeNew=False) -> None:
   """
   If there is no ollama server already running, some functions such as determining the default model or seeing downloaded models require using ollama.
@@ -66,8 +68,9 @@ def openTemporaryOllamaServerIfNotExists(makeNew=False) -> None:
   # Wait for it to respond
   try:
     ensureOllamaServerActive(port)
-  except RuntimeError:
+  except:
     closeTemporaryOllamaServer()
+    print("server never responded")
     raise
 
 
@@ -82,7 +85,7 @@ def closeTemporaryOllamaServer() -> None:
     temp_ollama_server_process.terminate()
     temp_ollama_server_process.wait(timeout=5)
     temp_ollama_server_process = None
-    temp_ollama_server_port = None
+    temp_ollama_server_port = 11434
 
 
 def ensureOllamaServerActive(port=None) -> None:

@@ -9,7 +9,7 @@ from pathlib import Path
 from zeus.monitor import ZeusMonitor
 
 # To read the chats
-from commands.list import getChatDict
+from localmodels.commands.list import getChatDict
 
 
 # If this is changes, run setbaseline to reset the baselines to account for the change in the measurement time here

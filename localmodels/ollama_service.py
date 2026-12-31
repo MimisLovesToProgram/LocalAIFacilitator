@@ -21,11 +21,10 @@ OLLAMA_SERVER_SLURM_JOBNAME = "ollama_server"
 # Where the ollama server will answer
 HOST = "0.0.0.0"
 
-# The IP of the compute node running the ollama server, so it can be accessed by requests from the login node
-ollama_server_ip = None
-
-# The name of the default ollama node
-ollama_node_name = getDefaultSlurmResources(["ollama-node"])["ollama-node"]
+# The IP of the compute node running the ollama server, so it can be accessed by requests from the login node, and the node's name.
+ollama_server_data = getDefaultSlurmResources(["ollama-node", "ollama-node-ip"])
+ollama_server_ip = ollama_server_data["ollama-node-ip"]
+ollama_node_name = ollama_server_data["ollama-node"]
 
 # The variable holding the process object created by openTemporaryOllamaServerIfNotExists, so closeTemporaryOllamaServer can stop it. Also setting that server's port
 temp_ollama_server_process = None
@@ -59,14 +58,14 @@ def openTemporaryOllamaServerIfNotExists(makeNew=False) -> None:
   # First free port from 11434 upwards
   for port in range(11434, 11534):
     with socket.socket() as s:
-      if s.connect_ex((HOST, port)) != 0:
+      if s.connect_ex((ollama_server_ip, port)) != 0:
         break
   else:
     raise RuntimeError("No free port for ollama")
 
   hostWithPort = f"{HOST}:{port}"
   temp_ollama_server_process = subprocess.Popen( # TODO: Run this with slurm in the node dedicated to ollama (to be given by the user on slurm_defaults)
-    ["ollama", "serve"],
+    ["srun", "-w", ollama_node_name, "ollama", "serve"],
     env={**all_env, "OLLAMA_HOST": hostWithPort, "OLLAMA_NOPRUNE": "1"},
     stdin=subprocess.DEVNULL,
     stdout=subprocess.DEVNULL,

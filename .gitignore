@@ -1,6 +1,11 @@
 # Slurm output files, in case they exist
 slurm-*.out
 
+# Configuration files for the project
+localmodels/chats.json
+localmodels/slurm_defaults.json
+localmodels/cons_baseline.json
+
 # Ignore vscode's folder
 .vscode
 

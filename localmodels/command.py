@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 import re
 
 # Our sub-command functions
-from localmodels.ollama_service import OLLAMA_SERVER_SLURM_JOBNAME, openTemporaryOllamaServerIfNotExists, closeTemporaryOllamaServer
+from localmodels.ollama_service import OLLAMA_SERVER_SLURM_JOBNAME, ollama_node_name
 from localmodels.commands.chat import interactiveChat, promptGeneration
 from localmodels.commands.list import getDownloadedModels, listModels, listChats
 from localmodels.commands.setdefault import getDefaultSlurmResources, setDefaultSlurmResources
@@ -93,6 +93,11 @@ chatParser.add_argument(
     "--keep-ollama-server",
     action="store_true",
     help="If the ollama server isn't running on Slurm, don't try to kill it. However, this may take up too many resources."
+)
+chatParser.add_argument(
+    "--use-any-node",
+    action="store_true",
+    help="A flag used in case all compute nodes have the same models and ollama so we don't need to run stuff specifically on the default ollama node."
 )
 
 # The stop command subparser
@@ -210,9 +215,14 @@ setdefaultParser.add_argument(
     help="The number of minutes the AI model loaded for a response stays in memory."
 )
 setdefaultParser.add_argument(
+    "--ollama-node",
+    type=str,
+    help="The name of the node in which users have downloaded models, and therefore should be the one used for listing available models, running them etc."
+)
+setdefaultParser.add_argument(
     "--reset",
     action="store_true",
-    help="A flag to reset every resource to the recommended defaults."
+    help="A flag to reset every resource to the recommended defaults (leaves the default ollama node intact)."
 )
 
 # The final list of commands / arguments given
@@ -235,14 +245,23 @@ def main():
             if args.model in downloadedModels:
 
                 # Get the default Slurm resources to use
-                def_resources = getDefaultSlurmResources(["ntasks", "cpus-per-task", "mem", "gpus", "time", "alivetime"])
+                slurm_defs = getDefaultSlurmResources(["ntasks", "cpus-per-task", "mem", "gpus", "time", "alivetime"])
 
                 # The list of parameters / arguments to pass to the command that will create the Slurm job. These are only used to create the ollama server
                 slurmParams = ["srun"]
-                defaultResourceParams = [f"--job-name={OLLAMA_SERVER_SLURM_JOBNAME}", "--nodes=1", f"--ntasks={def_resources['ntasks']}", f"--cpus-per-task={def_resources['cpus-per-task']}", f"--mem={def_resources['mem']}G", f"--gres=gpu:{def_resources['gpus']}", f"--time={def_resources['time']}"]
+                if not args.use_any_node:
+                    # If we are told to specifically use the default ollama server, run the ollama server there
+                    slurmParams.append("-w")
+                    slurmParams.append(ollama_node_name)
+
+                defaultResourceParams = [f"--job-name={OLLAMA_SERVER_SLURM_JOBNAME}", "--nodes=1", f"--ntasks={slurm_defs['ntasks']}", f"--cpus-per-task={slurm_defs['cpus-per-task']}", f"--mem={slurm_defs['mem']}G", f"--gres=gpu:{slurm_defs['gpus']}", f"--time={slurm_defs['time']}"]
                 slurmParams.extend(defaultResourceParams)
-                slurmParams.append("ollama")
-                slurmParams.append("serve")
+                slurmParams.append("--unbuffered")
+                slurmParams.append("bash")
+                slurmParams.append("-c")
+
+                cmd = 'hostname -I | cut -d" " -f1; hostname; ollama serve > ollama.log 2>&1'
+                slurmParams.append(cmd)
 
                 if args.prompt != None:
                     # Single-prompt query
@@ -252,7 +271,7 @@ def main():
                         "model": args.model,
                         "prompt": args.prompt,
                         "stream": False,
-                        "keep_alive": f"{def_resources['alivetime']}m",
+                        "keep_alive": f"{slurm_defs['alivetime']}m",
                         "options": {
                             "temperature": args.temperature,
                         }
@@ -271,7 +290,7 @@ def main():
                         "model": args.model,
                         "messages": [], # They will be filled by the chat function below
                         "stream": True,
-                        "keep_alive": f"{def_resources['alivetime']}m",
+                        "keep_alive": f"{slurm_defs['alivetime']}m",
                         "options": {
                             "temperature": args.temperature,
                         }
@@ -361,6 +380,9 @@ Download a model with localmodels download [modelname], or provide a valid model
 
         if args.alivetime != None:
             changed["alivetime"] = args.alivetime
+
+        if args.ollama_node != None:
+            changed["ollama-node"] = args.ollama_node
 
         if args.reset:
             changed = {"ntasks": 1, "cpus-per-task": 8, "mem": 32, "gpus": 1, "time": "04:00:00", "alivetime": 10}

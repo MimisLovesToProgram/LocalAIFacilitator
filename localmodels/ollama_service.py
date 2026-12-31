@@ -11,12 +11,21 @@ import os
 # To check of ports to run a temporary ollama server
 import socket
 
+# To get the default ollama node name
+from localmodels.commands.setdefault import getDefaultSlurmResources
+
 
 # The name for the Slurm job operating ollama serve
 OLLAMA_SERVER_SLURM_JOBNAME = "ollama_server"
 
-# The host for the ollama server
+# Where the ollama server will answer
 HOST = "0.0.0.0"
+
+# The IP of the compute node running the ollama server, so it can be accessed by requests from the login node
+ollama_server_ip = None
+
+# The name of the default ollama node
+ollama_node_name = getDefaultSlurmResources(["ollama-node"])["ollama-node"]
 
 # The variable holding the process object created by openTemporaryOllamaServerIfNotExists, so closeTemporaryOllamaServer can stop it. Also setting that server's port
 temp_ollama_server_process = None
@@ -118,13 +127,7 @@ def ensureOllamaServerRunsOnSlurm(slurm_params:list, keep_ollama_server:bool) ->
 
   if ollama_serve_status.stdout == "":
     # If it's not running, run it with Slurm.
-    subprocess.Popen(
-        slurm_params,
-        env=all_env,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
+    startSlurmProcessAndGetIP(slurm_params)
 
   else:
     # If it's running, check if it's on Slurm. It's job name should always be OLLAMA_SERVER_SLURM_JOBNAME
@@ -153,9 +156,9 @@ a) execute the following command to manually stop the ollama server (then the co
 
 sudo systemctl stop ollama
 
-b) Ignore this error, by passing --keep-ollama-server to the chat subcommand.
+b) Re-run this command and choose to run an extra ollama server in parallel to the already running one.
 
-c) Re-run this command and choose to run an extra ollama server in parallel to the already running one.
+c) Ignore this error, by passing --keep-ollama-server to the chat subcommand.
 
 """)
           exit(4)
@@ -163,15 +166,9 @@ c) Re-run this command and choose to run an extra ollama server in parallel to t
         else:
           # If stopping ollama succeeded, start it on slurm.
           print("Starting ollama server on Slurm...")
-          subprocess.Popen(
-            slurm_params,
-            env=all_env,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-          )
+          startSlurmProcessAndGetIP(slurm_params)
 
-      elif choice == "c":
+      elif choice == "b":
         # If they chose to open a parallel one, start it on slurm.
         print("Starting a parallel ollama server on Slurm...")
 
@@ -184,10 +181,29 @@ c) Re-run this command and choose to run an extra ollama server in parallel to t
           raise RuntimeError("No free port for ollama")
 
         all_env.update({"OLLAMA_HOST": f"{HOST}:{port}"})
-        subprocess.Popen(
-          slurm_params,
-          env=all_env,
-          stdin=subprocess.DEVNULL,
-          stdout=subprocess.DEVNULL,
-          stderr=subprocess.DEVNULL,
-        )
+        startSlurmProcessAndGetIP(slurm_params)
+
+
+def startSlurmProcessAndGetIP(slurm_params:list):
+  job = subprocess.Popen(
+    slurm_params,
+    env=all_env,
+    stdin=subprocess.DEVNULL,
+    stdout=subprocess.PIPE,
+    stderr=subprocess.DEVNULL,
+    text=True
+  )
+
+  node_ip = job.stdout.readline().strip()  # blocks until the job starts
+  node_name = job.stdout.readline().strip()
+  if not node_ip:
+    raise RuntimeError("srun ended without reporting an IP")
+
+  global ollama_server_ip
+  ollama_server_ip = node_ip
+
+  global ollama_node_name
+  ollama_node_name = node_name
+
+  print(f"Server node: {node_ip} (nodename: {node_name})")
+  print(f"(You can set this as the default node to run ollama commands with 'localmodels setdefault --ollama-node {node_name}')\n")

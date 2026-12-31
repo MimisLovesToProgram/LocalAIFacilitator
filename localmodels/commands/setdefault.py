@@ -8,18 +8,22 @@ def getDefaultSlurmResources(required_keys:list) -> dict:
     """
     Reads the file from default_resources_filepath to get the current default resources set for slurm.
     (given that the slurm_defaults.json file is located in the previous folder from this file)
-    Returns a dictionary with these values. Make sure the dictionary has all of the keys required in required_keys
+    Returns a dictionary with the values required. Make sure the dictionary has all of the keys required in required_keys
     """
+
     d = {}
     default_resources_filepath = str( Path(__file__).resolve().parent.parent / "slurm_defaults.json" )
     with open(default_resources_filepath) as defaults:
         d = json.load(defaults)
 
+    result = {}
     for key in required_keys:
         if not key in d:
-            raise KeyError(f"Didn't receive required key: {key}")
+            raise KeyError(f"Didn't receive required key from the defaults file: {key}")
 
-    return d
+        result[key] = d[key]
+
+    return result
 
 
 def setDefaultSlurmResources(defaultsChanged:dict) -> None:

@@ -14,7 +14,7 @@ import subprocess
 from ollama import Client
 
 # To get crucial functions for ensuring the ollama server properly runs
-from localmodels.ollama_service import ensureOllamaServerRunsOnSlurm, ensureOllamaServerActive, HOST, ollama_server_port
+from localmodels.ollama_service import ensureOllamaServerRunsOnSlurm, ensureOllamaServerActive, ollama_server_ip, ollama_server_port
 
 # To query OpenAI models
 from openai import OpenAI
@@ -47,7 +47,7 @@ def mainMessageLoop(chathistory:list, chat_params:dict, onOpenAI=False) -> None:
       # Right before generation, start the consumption meter 
       start_measurement()
 
-      ollamaClient = Client(host=f"http://{HOST}:{ollama_server_port}") # TODO: Use the IP you'll get when opening the slurm job
+      ollamaClient = Client(host=f"http://{ollama_server_ip}:{ollama_server_port}")
       stream = ollamaClient.chat(**chat_params)
       response = ""
       response_stats = {}
@@ -211,7 +211,7 @@ def promptGeneration(chat_params:dict, slurm_params:list, keep_ollama_server=Fal
     ensureOllamaServerRunsOnSlurm(slurm_params, keep_ollama_server)
     ensureOllamaServerActive() # TODO: Use the IP you'll get when opening the slurm job
 
-    url = f"http://{HOST}:{ollama_server_port}/api/generate" # TODO: Use the IP you'll get when opening the slurm job
+    url = f"http://{ollama_server_ip}:{ollama_server_port}/api/generate"
 
     subprocess.Popen( # TODO: Run this with slurm in the node dedicated to ollama (to be given by the user on slurm_defaults)
       [sys.executable, "-c", OLLAMA_RESPONSE_WRITER, url, payload, outfile],

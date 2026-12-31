@@ -11,6 +11,9 @@ from zeus.monitor import ZeusMonitor
 # To read the chats
 from localmodels.commands.list import getChatDict
 
+# To get the default ollama node
+from localmodels.ollama_service import ollama_node_name
+
 
 # If this is changes, run setbaseline to reset the baselines to account for the change in the measurement time here
 BASELINE_SECONDS = 30
@@ -36,9 +39,9 @@ def _collect(measurement):
 
 
 def set_baseline():
-    """Set the consumption baseline."""
+    """Set the consumption baseline. Based on the default ollama node."""
 
-    print(f"Starting a baseline measurement for {BASELINE_SECONDS}s.\nFor the best accuracy of the consumption command, make sure this baseline is set at a time as close as possible the server's most usual workload")
+    print(f"Starting a baseline measurement for {BASELINE_SECONDS}s in the default ollama compute node ({ollama_node_name}).\nFor the best accuracy of the consumption command, make sure this baseline is set at a time as close as possible the server's most usual workload")
 
     monitor.begin_window("baseline")
     time.sleep(BASELINE_SECONDS)

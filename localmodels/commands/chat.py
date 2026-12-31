@@ -214,7 +214,7 @@ def promptGeneration(chat_params:dict, slurm_params:list, keep_ollama_server=Fal
     url = f"http://{ollama_server_ip}:{ollama_server_port}/api/generate"
 
     subprocess.Popen(
-      ["srun", "-w", ollama_node_name, sys.executable, "-c", OLLAMA_RESPONSE_WRITER, url, payload, outfile],
+      [sys.executable, "-c", OLLAMA_RESPONSE_WRITER, url, payload, outfile],
       stdin=subprocess.DEVNULL,
       stdout=subprocess.DEVNULL,
       stderr=open(f"{outfile}.log", "w"),

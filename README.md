@@ -180,7 +180,22 @@ Retrieve resource consumption and performance metrics from model executions and 
 localmodels consumption [OPTIONS]
 ```
 
-Two mutually exclusive modes are available:
+---
+
+### Quick setup to allow for consumption measurements
+Make the consumption measurement library used, Zeus, available to the compute nodes by installing it with pip in a filesystem the nodes can also see (often your home directory)
+
+On the login node:
+```bash
+python3 -m venv ~/energy-env
+~/energy-env/bin/pip install zeus
+```
+
+This assumes the login and compute nodes have a compatible OS and the same Python installation. If not, create the environment on a compute node instead.
+
+---
+
+Regarding the command's function, two mutually exclusive modes are available:
 
 ### Model-level consumption
 

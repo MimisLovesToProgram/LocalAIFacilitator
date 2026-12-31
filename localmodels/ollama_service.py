@@ -64,7 +64,7 @@ def openTemporaryOllamaServerIfNotExists(makeNew=False) -> None:
     raise RuntimeError("No free port for ollama")
 
   hostWithPort = f"{HOST}:{port}"
-  temp_ollama_server_process = subprocess.Popen( # TODO: Run this with slurm in the node dedicated to ollama (to be given by the user on slurm_defaults)
+  temp_ollama_server_process = subprocess.Popen(
     ["srun", "-w", ollama_node_name, "ollama", "serve"],
     env={**all_env, "OLLAMA_HOST": hostWithPort, "OLLAMA_NOPRUNE": "1"},
     stdin=subprocess.DEVNULL,
@@ -75,7 +75,7 @@ def openTemporaryOllamaServerIfNotExists(makeNew=False) -> None:
 
   # Wait for it to respond
   try:
-    ensureOllamaServerActive(port) # TODO: Use the IP you'll get when opening the Slurm job
+    ensureOllamaServerActive(ollama_server_ip, port)
   except:
     closeTemporaryOllamaServer()
     raise
@@ -122,7 +122,7 @@ def ensureOllamaServerRunsOnSlurm(slurm_params:list, keep_ollama_server:bool) ->
   """
 
   # See if the ollama server is running. Below, making sure it always runs on slurm.
-  ollama_serve_status = subprocess.run("pgrep -a ollama | grep serve", shell=True, capture_output=True, text=True)
+  ollama_serve_status = subprocess.run(f"srun -w {ollama_node_name} pgrep -a ollama | grep serve", shell=True, capture_output=True, text=True)
 
   if ollama_serve_status.stdout == "":
     # If it's not running, run it with Slurm.
@@ -143,7 +143,7 @@ Alternatively, a new ollama server can be started with Slurm, keeping the curren
 """)
       choice = input("\n[a] restart the current ollama server from Slurm?\n[b] Start a parallel ollama server on Slurm?\n[c] Keep the current one?\nChoice: ").lower()
       if choice == "a":
-        stop_ollama = subprocess.run("systemctl stop ollama", shell=True, capture_output=True, text=True)
+        stop_ollama = subprocess.run(f"srun -w {ollama_node_name} systemctl stop ollama", shell=True, capture_output=True, text=True)
 
         # If the stop failed, either ask the user to stop running the ollama server themselves
         if stop_ollama.returncode != 0:
@@ -174,7 +174,7 @@ c) Ignore this error, by passing --keep-ollama-server to the chat subcommand.
         # First free port from 11434 upwards
         for port in range(11434, 11534):
           with socket.socket() as s:
-            if s.connect_ex((HOST, port)) != 0:
+            if s.connect_ex((ollama_server_ip, port)) != 0:
               break
         else:
           raise RuntimeError("No free port for ollama")

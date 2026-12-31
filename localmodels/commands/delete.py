@@ -1,5 +1,5 @@
 # To make a new ollama server temporarily, if one doesn't exist
-from localmodels.ollama_service import ensureOllamaServerActive, HOST, all_env
+from localmodels.ollama_service import ensureOllamaServerActive, HOST, all_env, ollama_server_ip, ollama_node_name
 
 # To delete the models
 import subprocess
@@ -17,7 +17,7 @@ def delete(target, rmModel=True):
     if rmModel:
         # 11434 is the service's default port
         try:
-            ensureOllamaServerActive(11434) # TODO: Use the IP you'll get when opening the slurm job
+            ensureOllamaServerActive(ollama_server_ip, 11434)
         except RuntimeError:
             print("There is no ollama server running on port 11434, ollama's default. Ask an administrator to start the server with 'sudo systemctl start ollama', then try this again.")
             print("Alternatively, after the server is started, ask them to run 'ollama rm [MODELNAME]' to delete the model without this command.")
@@ -25,7 +25,7 @@ def delete(target, rmModel=True):
             exit()
 
         env = {**all_env, "OLLAMA_HOST": f"{HOST}:11434"}
-        subprocess.run(["ollama", "rm", target], env=env, check=True) # TODO: Run this with slurm in the node dedicated to ollama (to be given by the user on slurm_defaults)
+        subprocess.run(["srun", "-w", ollama_node_name, "ollama", "rm", target], env=env, check=True) # TODO: Run this with slurm in the node dedicated to ollama (to be given by the user on slurm_defaults)
 
     else:
         chats = getChatDict()

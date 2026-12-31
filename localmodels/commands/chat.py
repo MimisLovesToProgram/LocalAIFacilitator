@@ -14,7 +14,7 @@ import subprocess
 from ollama import Client
 
 # To get crucial functions for ensuring the ollama server properly runs
-from localmodels.ollama_service import ensureOllamaServerRunsOnSlurm, ensureOllamaServerActive, ollama_server_ip, ollama_server_port
+from localmodels.ollama_service import ensureOllamaServerRunsOnSlurm, ensureOllamaServerActive, ollama_server_ip, ollama_node_name, ollama_server_port
 
 # To query OpenAI models
 from openai import OpenAI
@@ -108,7 +108,7 @@ def interactiveChat(chat_params:dict, slurm_params:list, chatid:int = -1, keep_o
 
   if not onOpenAI:
     ensureOllamaServerRunsOnSlurm(slurm_params, keep_ollama_server)
-    ensureOllamaServerActive() # TODO: Use the IP you'll get when opening the slurm job
+    ensureOllamaServerActive(ollama_server_ip)
 
   if chatid != -1:
     # If the chat does exist, print the chat history and let the user continue.
@@ -209,12 +209,12 @@ def promptGeneration(chat_params:dict, slurm_params:list, keep_ollama_server=Fal
 
   if not onOpenAI:
     ensureOllamaServerRunsOnSlurm(slurm_params, keep_ollama_server)
-    ensureOllamaServerActive() # TODO: Use the IP you'll get when opening the slurm job
+    ensureOllamaServerActive(ollama_server_ip)
 
     url = f"http://{ollama_server_ip}:{ollama_server_port}/api/generate"
 
-    subprocess.Popen( # TODO: Run this with slurm in the node dedicated to ollama (to be given by the user on slurm_defaults)
-      [sys.executable, "-c", OLLAMA_RESPONSE_WRITER, url, payload, outfile],
+    subprocess.Popen(
+      ["srun", "-w", ollama_node_name, sys.executable, "-c", OLLAMA_RESPONSE_WRITER, url, payload, outfile],
       stdin=subprocess.DEVNULL,
       stdout=subprocess.DEVNULL,
       stderr=open(f"{outfile}.log", "w"),

@@ -1,4 +1,4 @@
-from localmodels.ollama_service import ensureOllamaServerActive, HOST
+from localmodels.ollama_service import ensureOllamaServerActive, HOST, ollama_node_name, ollama_server_ip
 import os, subprocess
 
 def downloadModel(modelname:str):
@@ -8,7 +8,7 @@ def downloadModel(modelname:str):
 
   # 11434 is the service's default port
   try:
-    ensureOllamaServerActive(11434) # TODO: Use the IP you'll get when opening the slurm job
+    ensureOllamaServerActive(ollama_server_ip, 11434)
   except RuntimeError:
     print("There is no ollama server running on port 11434, ollama's default. Ask an administrator to start the server with 'sudo systemctl start ollama', then try this again.")
     print("Alternatively, after the server is started, ask them to run 'ollama pull [MODELNAME]' to download the model without this command.")
@@ -16,4 +16,4 @@ def downloadModel(modelname:str):
     exit()
 
   env = {**os.environ, "OLLAMA_HOST": f"{HOST}:11434"}
-  subprocess.run(["ollama", "pull", modelname], env=env, check=True) # TODO: Run this with slurm in the node dedicated to ollama (to be given by the user on slurm_defaults)
+  subprocess.run(["srun", "-w", ollama_node_name, "ollama", "pull", modelname], env=env, check=True)

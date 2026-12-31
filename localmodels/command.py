@@ -384,6 +384,10 @@ Download a model with localmodels download [modelname], or provide a valid model
         if args.ollama_node != None:
             changed["ollama-node"] = args.ollama_node
 
+            # Also get it's IP
+            hostname_details = subprocess.run(f"srun -w {args.ollama_node} bash -c 'hostname -I'", shell=True, capture_output=True, text=True)
+            changed["ollama-node-ip"] = hostname_details.stdout.split()[0]
+
         if args.reset:
             changed = {"ntasks": 1, "cpus-per-task": 8, "mem": 32, "gpus": 1, "time": "04:00:00", "alivetime": 10}
 

@@ -260,7 +260,7 @@ def main():
                 slurmParams.append("bash")
                 slurmParams.append("-c")
 
-                cmd = 'hostname -I | cut -d" " -f1; hostname; ollama serve > ollama.log 2>&1'
+                cmd = 'hostname -I | cut -d" " -f1; hostname; echo "$SLURM_JOB_ID"; ollama serve > ollama.log 2>&1'
                 slurmParams.append(cmd)
 
                 if args.prompt != None:

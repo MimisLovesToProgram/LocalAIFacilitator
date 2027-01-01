@@ -26,6 +26,9 @@ ollama_server_data = getDefaultSlurmResources(["ollama-node", "ollama-node-ip"])
 ollama_server_ip = ollama_server_data["ollama-node-ip"]
 ollama_node_name = ollama_server_data["ollama-node"]
 
+# When the ollama server is started with Slurm, get it's job id to give to the consumption functions.
+ollama_server_slurm_jobid = None
+
 # The variable holding the process object created by openTemporaryOllamaServerIfNotExists, so closeTemporaryOllamaServer can stop it. Also setting that server's port
 temp_ollama_server_process = None
 temp_ollama_server_port = 11434
@@ -136,7 +139,7 @@ def ensureOllamaServerRunsOnSlurm(slurm_params:list, keep_ollama_server:bool) ->
     if ollama_serve_slurm.stdout == "" and not keep_ollama_server:
       print("""
 IMPORTANT! Ollama's server is currently running outside of slurm (likely as a service in systemctl).
-If it's queried that way, Slurm can have no effect, so expect no resource allocation.
+If it's queried that way, Slurm can have no effect, so expect no resource allocation (and less accurate consumption metrics, if Slurm restricts devices with ConstrainDevices=yes).
 To stop this service temporarily & run it using Slurm, 'systemctl stop ollama' needs to be ran. The service can be restarted anytime with 'systemctl restart ollama'.
 Or, you can let the command run normally on the already running ollama server without slurm, by passing --keep-ollama-server.
 Alternatively, a new ollama server can be started with Slurm, keeping the current one intact (and also not freeing the resources it uses. Although if that server is idle, it consumes little resources).
@@ -157,7 +160,7 @@ sudo systemctl stop ollama
 
 b) Re-run this command and choose to run an extra ollama server in parallel to the already running one.
 
-c) Ignore this error, by passing --keep-ollama-server to the chat subcommand.
+c) Ignore this error, by passing --keep-ollama-server (for the 'chat' subcommand only).
 
 """)
           exit(4)
@@ -184,6 +187,12 @@ c) Ignore this error, by passing --keep-ollama-server to the chat subcommand.
 
 
 def startSlurmProcessAndGetIP(slurm_params:list):
+  """
+  Get the regular slurm parameter list, and start a job.
+  Also, get the node's name, IP (logic currently contained in slurm_params as we get them),
+  and the slurm job's id.
+  """
+
   job = subprocess.Popen(
     slurm_params,
     env=all_env,
@@ -195,14 +204,18 @@ def startSlurmProcessAndGetIP(slurm_params:list):
 
   node_ip = job.stdout.readline().strip()  # blocks until the job starts
   node_name = job.stdout.readline().strip()
-  if not node_ip:
-    raise RuntimeError("srun ended without reporting an IP")
+  job_id = job.stdout.readline().strip()
+  if not node_ip or not node_name or not job_id:
+    raise RuntimeError("srun ended without reporting an IP, nodename or job id")
 
   global ollama_server_ip
   ollama_server_ip = node_ip
 
   global ollama_node_name
   ollama_node_name = node_name
+
+  global ollama_server_slurm_jobid
+  ollama_server_slurm_jobid = job_id
 
   print(f"Server node: {node_ip} (nodename: {node_name})")
   print(f"(You can set this as the default node to run ollama commands with 'localmodels setdefault --ollama-node {node_name}')\n")

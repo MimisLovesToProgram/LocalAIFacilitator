@@ -1,6 +1,3 @@
-# To find the chat file
-from pathlib import Path
-
 # To parse the chat file & ollama options
 import json
 
@@ -20,7 +17,7 @@ from localmodels.ollama_service import ensureOllamaServerRunsOnSlurm, ensureOlla
 from openai import OpenAI
 
 # To measure consumption
-from localmodels.commands.consumption import start_measurement, end_measurement
+from localmodels.commands.consumption import start_measurement, stop_and_process_measurement
 
 # To list available chats, with integer keys, and also write back to the chats file
 from localmodels.commands.list import getChatDict, writeChatFile
@@ -57,7 +54,7 @@ def mainMessageLoop(chathistory:list, chat_params:dict, onOpenAI=False) -> None:
         print(chunk.message.content, end="", flush=True)
 
         if chunk.done:
-          response_stats = end_measurement()
+          response_stats = stop_and_process_measurement()
 
           response_stats.update({
             "tokens": chunk.eval_count,
